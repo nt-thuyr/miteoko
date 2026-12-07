@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#193c38">
+<title>MiteOko</title><link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icon-192.png"><link rel="icon" href="/icon-192.png"><link rel="stylesheet" href="/style.css"></head>
+<body><header><div class="wrap top"><div class="brand"><img src="/icon-192.png" alt="" width="42" height="42"><strong>MiteOko</strong></div><div class="tools"><select id="lang" aria-label="Ngôn ngữ / 言語"><option value="vi">Tiếng Việt</option><option value="ja">日本語</option></select><button id="theme" class="icon" type="button"></button><button id="help" class="icon" data-icon="help" data-label="guide"></button></div></div></header>
+<main class="wrap"><div class="intro"><h1 data-t="heading">Lịch nhắc</h1><span class="zone">UTC +7</span></div>
+<section class="hero"><div><span class="eyebrow" data-t="next">Lần nhắc tiếp theo</span><p id="nextTime">—</p><p id="nextDesc"></p></div><div class="clock" aria-hidden="true"><i></i><b></b></div></section>
+<div class="columns"><section class="panel"><div class="section-head"><h2 data-t="saved">Lịch đã thiết lập</h2><button id="add" data-icon="plus" data-label="add" class="icon primary"></button></div><div id="list"></div></section>
+<section class="panel"><div class="section-head"><h2 data-t="inbox">Thông báo</h2><button id="notify" class="icon" data-icon="bell" data-label="enable"></button></div><div id="inbox" aria-live="polite"></div></section></div>
+<div class="install"><span class="install-mark" data-icon="phone"></span><div><strong data-t="install"></strong><p data-t="installSub"></p></div><button id="install" class="icon" data-icon="download" data-label="install"></button></div>
+<p id="status" role="status"></p></main>
+<dialog id="editor" aria-labelledby="title"><form id="form"><div class="section-head"><h2 id="title"></h2><button type="button" class="icon" id="cancel" data-icon="close" data-label="cancel"></button></div>
+<label><span data-t="kind"></span><select id="kind"><option value="daily" data-t="daily"></option><option value="weekly" data-t="weekly"></option><option value="course" data-t="byCourse"></option></select></label>
+<fieldset id="week" hidden><legend data-t="days"></legend></fieldset><label id="subject" hidden><span data-t="subject"></span><select id="course"></select></label>
+<label><span data-t="time"></span><input id="time" type="time" required></label><p id="error" role="alert"></p><button class="save" data-t="save"></button></form></dialog>
+<dialog id="guide" aria-labelledby="guideTitle"><div class="section-head"><h2 id="guideTitle"></h2><button class="icon" id="closeGuide" data-icon="close" data-label="close"></button></div><div id="steps"></div></dialog>
+<script type="module" src="/app.js"></script></body></html>

@@ -1,0 +1,95 @@
+import { createServer } from 'node:http';
+import { mkdirSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { dirname, resolve } from 'node:path';
+import { openStore, dispatchDue, saveReminder, demoUser, InputError } from './store.js';
+import { pushKey, registerDevice, deliverPush } from './push.js';
+
+export function makeServer(db) {
+  const assets = new Map(Object.entries({
+    '/':['index.html','text/html'], '/app.js':['app.js','text/javascript'], '/style.css':['style.css','text/css']
+  }));
+  for(const [name,type] of Object.entries({
+    'sw.js':'text/javascript','ui.js':'text/javascript','notification-text.js':'text/javascript',
+    'manifest.webmanifest':'application/manifest+json','icon-192.png':'image/png','icon-512.png':'image/png'
+  })) assets.set('/'+name,[name,type]);
+  return createServer(async (req,res)=>{
+    const url = new URL(req.url,'http://localhost');
+    const send = (status, data) => {
+      res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});
+      res.end(JSON.stringify(data));
+    };
+    try {
+      if (!['GET','HEAD'].includes(req.method) && req.headers.origin &&
+          req.headers.origin !== (process.env.APP_ORIGIN || 'http://'+req.headers.host)) return send(403,{error:'Nguồn yêu cầu không hợp lệ.'});
+      if (req.method==='GET' && assets.has(url.pathname)) {
+        const [file,type]=assets.get(url.pathname);
+        res.writeHead(200,{'Content-Type':type+'; charset=utf-8'});
+        return res.end(readFileSync(new URL('../frontend/'+file,import.meta.url)));
+      }
+      if (req.method==='GET' && url.pathname==='/api/push/key') return send(200,{key:pushKey(db).public_key});
+      if (req.method==='POST' && url.pathname==='/api/push/devices') {
+        if(!req.headers['content-type']?.startsWith('application/json')) return send(415,{error:'JSON required'});
+        let raw='';
+        for await(const chunk of req){raw+=chunk;if(raw.length>8192)return send(413,{error:'Too large'});}
+        let data;
+        try{data=JSON.parse(raw);}catch{throw new InputError('Invalid JSON');}
+        registerDevice(db,data);
+        return send(200,{ok:true});
+      }
+      if (req.method==='GET' && url.pathname==='/api/courses')
+        return send(200,db.prepare('SELECT id,name,weekday,starts,ends FROM courses WHERE user_id=? ORDER BY weekday,starts').all(demoUser));
+      if (req.method==='GET' && url.pathname==='/api/notifications')
+        return send(200,db.prepare('SELECT id,message,due_minute FROM notifications WHERE user_id=? ORDER BY due_minute DESC,id DESC LIMIT 50').all(demoUser));
+      const match = /^\/api\/reminders(?:\/(\d+))?$/.exec(url.pathname);
+      if (match) {
+        const id = match[1] ? Number(match[1]) : null;
+        if (req.method==='GET' && id===null) {
+          const rows=db.prepare('SELECT id,kind,time,days,course_id FROM reminders WHERE user_id=? ORDER BY time,id').all(demoUser);
+          return send(200,rows.map(row=>({...row,days:[0,1,2,3,4,5,6].filter(d=>row.days & (1<<d))})));
+        }
+        if (req.method==='DELETE' && id!==null &&
+            db.prepare('DELETE FROM reminders WHERE user_id=? AND id=?').run(demoUser,id).changes)
+          return send(200,{id});
+        if ((req.method==='POST' && id===null) || (req.method==='PUT' && id!==null)) {
+          let raw='';
+          req.setEncoding('utf8');
+          for await (const chunk of req) {
+            raw+=chunk;
+            if(raw.length>8192) return send(413,{error:'Dữ liệu quá dài.'});
+          }
+          let body;
+          try { body=JSON.parse(raw); } catch {throw new InputError('JSON không hợp lệ.');}
+          const saved=saveReminder(db,id,body);
+          if(saved!==null) return send(id===null?201:200,{id:saved});
+        }
+      }
+      send(404,{error:'Không tìm thấy dữ liệu.'});
+    } catch(error) {
+      if (!(error instanceof InputError)) console.error(error);
+      send(error instanceof InputError?400:500,{error:error instanceof InputError?error.message:'Lỗi máy chủ.'});
+    }
+  });
+}
+
+if (process.argv[1] && resolve(process.argv[1])===fileURLToPath(import.meta.url)) {
+  const path=process.env.DB_PATH ?? fileURLToPath(new URL('../data/app.sqlite',import.meta.url));
+  mkdirSync(dirname(path),{recursive:true});
+  const db=openStore(path);
+  dispatchDue(db);
+  let sending=false;
+  const timer=setInterval(async()=>{
+    try {
+      dispatchDue(db);
+      if(sending)return;
+      sending=true;
+      try{await deliverPush(db);}finally{sending=false;}
+    } catch(error){console.error(error);}
+  },5000);
+  const server=makeServer(db);
+  const port=Number(process.env.PORT ?? 3000);
+  server.listen(port,'127.0.0.1',()=>console.log('MiteOko http://127.0.0.1:'+server.address().port));
+  const stop=()=>{clearInterval(timer);server.close(()=>db.close());};
+  process.once('SIGINT',stop);
+  process.once('SIGTERM',stop);
+}
