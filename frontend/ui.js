@@ -1,4 +1,21 @@
 const copy={
+  courseOverlap:['Giờ học trùng với môn khác trong cùng ngày. Chọn khung giờ khác rồi lưu lại.','同じ曜日の他の授業と時間が重なっています。時間を変更してください。'],
+  courseStale:['Môn học đã được thay đổi ở tab khác. Tải lại trang để xem bản mới trước khi sửa hoặc xóa. Nội dung hiện nhập chưa được lưu.','別のタブで科目が変更されました。ページを再読み込みして最新版を確認してください。入力中の内容はまだ保存されていません。'],
+
+  courseNotFound:['Không tìm thấy môn học hoặc API (404). Tải lại trang; nếu vẫn lỗi, khởi động lại server rồi thử lại.','科目またはAPIが見つかりません（404）。ページを再読み込みし、解決しない場合はサーバーを再起動してください。'],
+  courseForbidden:['Yêu cầu bị từ chối (403). Kiểm tra địa chỉ trang và cấu hình APP_ORIGIN của server.','リクエストが拒否されました（403）。ページのURLとサーバーのAPP_ORIGIN設定を確認してください。'],
+  courseServerError:['Server không lưu được dữ liệu (500). Kiểm tra nhật ký lỗi của server rồi thử lại.','サーバーで保存できませんでした（500）。サーバーのエラーログを確認して再試行してください。'],
+
+  timetable:['Thời khóa biểu','時間割'],timetableHint:['Quản lý môn học để đặt lịch nhắc theo thời khóa biểu. Giờ Việt Nam (UTC+7).','時間割の科目を管理して、リマインダーに使えます。ベトナム時間（UTC+7）。'],
+  addCourse:['Thêm môn học','科目を追加'],editCourse:['Sửa môn học','科目を編集'],removeCourse:['Xóa môn học','科目を削除'],
+  weekday:['Thứ','曜日'],starts:['Giờ bắt đầu','開始時刻'],ends:['Giờ kết thúc','終了時刻'],saveCourse:['Lưu môn học','科目を保存'],
+  noCourses:['Chưa có môn học. Chọn + để thêm vào thời khóa biểu.','科目がありません。＋から追加してください。'],noClasses:['Không có môn học','授業なし'],
+  courseInvalid:['Nhập tên môn học và giờ kết thúc sau giờ bắt đầu.','科目名を入力し、終了時刻を開始時刻より後にしてください。'],
+  courseDelete:['Xóa môn học này? Các lịch nhắc gắn với môn học cũng sẽ bị xóa.','この科目を削除しますか？関連するリマインダーも削除されます。'],
+  courseSaved:['Đã lưu môn học.','科目を保存しました。'],courseRemoved:['Đã xóa môn học và lịch nhắc liên quan.','科目と関連するリマインダーを削除しました。'],
+  courseFailed:['Chưa xác nhận được thay đổi. Kiểm tra kết nối và tải lại danh sách trước khi thử lại để tránh tạo trùng.','変更を確認できませんでした。重複を避けるため、接続を確認して一覧を再読み込みしてから再試行してください。'],
+  courseTooLarge:['Dữ liệu quá dài (413). Rút ngắn tên môn học rồi thử lại.','データが大きすぎます（413）。科目名を短くして再試行してください。'],
+
   dark:['Chế độ tối','ダークモード'],
   purpose:['MiteOko giúp bạn xây dựng thói quen kiểm tra các kênh thông tin liên lạc. Cài ứng dụng lên màn hình chính và bật thông báo theo hướng dẫn bên dưới để nhận lời nhắc của bạn.','MiteOkoは、連絡用のチャンネルを確認する習慣づくりをサポートします。以下の手順でアプリをホーム画面に追加し、通知をオンにすると、設定したリマインダーが届きます。'],
   heading:['Lịch nhắc','リマインダー'], next:['Lần nhắc tiếp theo','次のリマインダー'],saved:['Lịch đã thiết lập','設定した予定'],

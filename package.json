@@ -8,7 +8,8 @@
   },
   "scripts": {
     "start": "node backend/server.js",
-    "test": "node --test"
+    "test": "node --test",
+    "dev": "node --watch backend/server.js"
   },
   "dependencies": {
     "web-push": "^3.6.7"
