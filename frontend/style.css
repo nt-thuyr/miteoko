@@ -6,6 +6,7 @@
 
 :root[data-theme="dark"]{color-scheme:dark;--ink:#e9eee6;--paper:#162521;--surface:#1d302b;--soft:#293a2f;--hero:#21463e;--rule:#486056;--muted:#bfd0c4;--button:#ddea9e;--button-text:#183a35;--hover:#354b40;--error:#ffb8a6}
 #nextTime.unscheduled{font-size:1.5rem}
+form input:not([type=checkbox]),form textarea{display:block;width:100%;padding:10px;margin-top:4px;border:1px solid var(--rule);border-radius:8px;background:var(--surface);color:inherit;font:inherit}form textarea{min-height:80px;resize:vertical}#taskError{color:var(--error)}
 .row>div,.hero>div:first-child{min-width:0;overflow-wrap:anywhere}.tools select option{background:var(--surface);color:var(--ink)}
 .primary:is(:hover,:focus-visible),.save:hover{background:var(--button);color:var(--button-text);filter:brightness(1.12)}
 @media(max-width:390px){.brand img{width:32px;height:32px}.brand,.tools{gap:4px}.top{gap:4px}.tools select{padding:3px}.wrap{width:calc(100% - 20px)}}
