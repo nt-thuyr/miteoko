@@ -5,6 +5,8 @@ import { dirname, resolve } from 'node:path';
 import { openStore, dispatchDue, saveReminder, demoUser, InputError } from './store.js';
 import { pushKey, registerDevice, deliverPush } from './push.js';
 
+import {saveTask} from './tasks.js';
+
 export function makeServer(db) {
   const assets = new Map(Object.entries({
     '/':['index.html','text/html'], '/app.js':['app.js','text/javascript'], '/style.css':['style.css','text/css']
@@ -41,6 +43,22 @@ export function makeServer(db) {
         return send(200,db.prepare('SELECT id,name,weekday,starts,ends FROM courses WHERE user_id=? ORDER BY weekday,starts').all(demoUser));
       if (req.method==='GET' && url.pathname==='/api/notifications')
         return send(200,db.prepare('SELECT id,message,due_minute FROM notifications WHERE user_id=? ORDER BY due_minute DESC,id DESC LIMIT 50').all(demoUser));
+      const taskMatch=/^\/api\/tasks(?:\/(\d+))?$/.exec(url.pathname);
+      if(taskMatch) {
+        const id=taskMatch[1]?Number(taskMatch[1]):null;
+        if(req.method==='GET') {
+          const select='SELECT id,title,deadline,course_id,note,completed_at FROM tasks WHERE user_id=?';
+          const result=id===null?db.prepare(select+' ORDER BY deadline,id').all(demoUser):db.prepare(select+' AND id=?').get(demoUser,id);
+          return send(result?200:404,result??{error:'Không tìm thấy nhiệm vụ.'});
+        }
+        if((req.method==='POST'&&id===null)||(req.method==='PUT'&&id!==null)) {
+          let raw='';req.setEncoding('utf8');
+          for await(const chunk of req){raw+=chunk;if(raw.length>16384)return send(413,{error:'Dữ liệu quá dài.'});}
+          let body;try{body=JSON.parse(raw);}catch{throw new InputError('JSON không hợp lệ.');}
+          const saved=saveTask(db,id,body);
+          return send(saved===null?404:id===null?201:200,saved===null?{error:'Không tìm thấy nhiệm vụ.'}:{id:saved});
+        }
+      }
       const match = /^\/api\/reminders(?:\/(\d+))?$/.exec(url.pathname);
       if (match) {
         const id = match[1] ? Number(match[1]) : null;
