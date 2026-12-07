@@ -5,6 +5,8 @@ import { dirname, resolve } from 'node:path';
 import { openStore, dispatchDue, saveReminder, demoUser, InputError } from './store.js';
 import { pushKey, registerDevice, deliverPush } from './push.js';
 
+import {checkNotification} from './notification-check.js';
+
 export function makeServer(db) {
   const assets = new Map(Object.entries({
     '/':['index.html','text/html'], '/app.js':['app.js','text/javascript'], '/style.css':['style.css','text/css']
@@ -40,7 +42,12 @@ export function makeServer(db) {
       if (req.method==='GET' && url.pathname==='/api/courses')
         return send(200,db.prepare('SELECT id,name,weekday,starts,ends FROM courses WHERE user_id=? ORDER BY weekday,starts').all(demoUser));
       if (req.method==='GET' && url.pathname==='/api/notifications')
-        return send(200,db.prepare('SELECT id,message,due_minute FROM notifications WHERE user_id=? ORDER BY due_minute DESC,id DESC LIMIT 50').all(demoUser));
+        return send(200,db.prepare('SELECT id,message,due_minute,checked_at FROM notifications WHERE user_id=? ORDER BY due_minute DESC,id DESC LIMIT 50').all(demoUser));
+      const checked = /^\/api\/notifications\/(\d+)\/check$/.exec(url.pathname);
+      if (checked && req.method==='POST') {
+        const result=checkNotification(db,Number(checked[1]));
+        return send(result?200:404,result??{error:'Không tìm thấy thông báo.'});
+      }
       const match = /^\/api\/reminders(?:\/(\d+))?$/.exec(url.pathname);
       if (match) {
         const id = match[1] ? Number(match[1]) : null;

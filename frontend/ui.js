@@ -1,4 +1,5 @@
 const copy={
+  checked:['Đã kiểm tra','確認済み'],checkNotification:['Xác nhận đã kiểm tra','確認した'],
   dark:['Chế độ tối','ダークモード'],
   purpose:['MiteOko giúp bạn xây dựng thói quen kiểm tra các kênh thông tin liên lạc. Cài ứng dụng lên màn hình chính và bật thông báo theo hướng dẫn bên dưới để nhận lời nhắc của bạn.','MiteOkoは、連絡用のチャンネルを確認する習慣づくりをサポートします。以下の手順でアプリをホーム画面に追加し、通知をオンにすると、設定したリマインダーが届きます。'],
   heading:['Lịch nhắc','リマインダー'], next:['Lần nhắc tiếp theo','次のリマインダー'],saved:['Lịch đã thiết lập','設定した予定'],
