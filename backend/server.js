@@ -5,6 +5,8 @@ import { dirname, resolve } from 'node:path';
 import { openStore, dispatchDue, saveReminder, demoUser, InputError } from './store.js';
 import { pushKey, registerDevice, deliverPush } from './push.js';
 
+import {growth,recordWeek} from './levels.js';
+
 export function makeServer(db) {
   const assets = new Map(Object.entries({
     '/':['index.html','text/html'], '/app.js':['app.js','text/javascript'], '/style.css':['style.css','text/css']
@@ -41,6 +43,7 @@ export function makeServer(db) {
         return send(200,db.prepare('SELECT id,name,weekday,starts,ends FROM courses WHERE user_id=? ORDER BY weekday,starts').all(demoUser));
       if (req.method==='GET' && url.pathname==='/api/notifications')
         return send(200,db.prepare('SELECT id,message,due_minute FROM notifications WHERE user_id=? ORDER BY due_minute DESC,id DESC LIMIT 50').all(demoUser));
+      if (req.method==='GET' && url.pathname==='/api/levels') return send(200,growth(db));
       const match = /^\/api\/reminders(?:\/(\d+))?$/.exec(url.pathname);
       if (match) {
         const id = match[1] ? Number(match[1]) : null;
@@ -77,10 +80,12 @@ if (process.argv[1] && resolve(process.argv[1])===fileURLToPath(import.meta.url)
   mkdirSync(dirname(path),{recursive:true});
   const db=openStore(path);
   dispatchDue(db);
+  recordWeek(db);
   let sending=false;
   const timer=setInterval(async()=>{
     try {
       dispatchDue(db);
+  recordWeek(db);
       if(sending)return;
       sending=true;
       try{await deliverPush(db);}finally{sending=false;}
