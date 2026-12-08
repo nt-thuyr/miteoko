@@ -15,3 +15,4 @@ form input:not([type=checkbox]),form textarea{display:block;width:100%;padding:1
   .tools{margin-left:auto}
   .hero{gap:8px}.clock{width:64px}
 }
+#inbox .row>button{margin-left:auto;flex-shrink:0;max-width:42%;padding:8px;border:1px solid var(--rule);border-radius:8px;background:var(--surface);color:inherit;cursor:pointer}

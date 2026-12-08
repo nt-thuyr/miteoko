@@ -67,7 +67,14 @@ function inbox(){
   for(const item of items){
     const line=element('div'),info=element('div');line.className='row';
     info.append(element('strong',notificationText(item.message,lang)),element('small',new Date(item.due_minute*60000).toLocaleString(lang,{timeZone:'Asia/Ho_Chi_Minh'})));
-    line.append(info);$('inbox').append(line);
+    const button=element('button',t(item.checked_at?'checked':'checkNotification'));
+    button.type='button';button.disabled=Boolean(item.checked_at);
+    button.onclick=async()=>{
+      button.disabled=true;
+      try{const saved=await api('notifications/'+item.id+'/check','POST',{});item.checked_at=saved.checked_at;inbox();}
+      catch{$('status').textContent=t('failed');button.disabled=false;}
+    };
+    line.append(info,button);$('inbox').append(line);
   }
 }
 const systemTheme=matchMedia('(prefers-color-scheme: dark)');
