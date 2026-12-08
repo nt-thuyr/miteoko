@@ -2,13 +2,32 @@ import {lang,setLanguage,t,day,icon,element} from './ui.js';
 import {subject,notificationText} from './notification-text.js';
 const $=id=>document.getElementById(id);
 let tasks=[],taskEditing=null;
+let courseDeleting=null,courseEditing=null,courseVersion=null,coursesLoaded=false,courseBusy=false,reminderBusy=false;
 let courses=[],rows=[],items=[],editing=null,promptInstall,device,registration,inboxOk=true,loaded=false;
 let installed=matchMedia('(display-mode: standalone)').matches || navigator.standalone;
 const api=async(path,method='GET',body)=>{
-  const r=await fetch('/api/'+path,{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
-  if(!r.ok)throw Error(t('failed'));
-  return r.json();
+  const controller=new AbortController();
+  const timeout=setTimeout(()=>controller.abort(),15000);
+  try{
+    const r=await fetch('/api/'+path,{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:controller.signal});
+    const data=await r.json().catch(error=>{if(controller.signal.aborted)throw error;return null;});
+    if(!r.ok){
+      const error=new Error(data?.error??t('failed'));error.status=r.status;error.code=data?.code;throw error;
+    }
+    if(data===null)throw new Error(t('failed'));
+    return data;
+  }finally{clearTimeout(timeout);}
 };
+function courseErrorMessage(error){
+  if(error.code==='overlap')return t('courseOverlap');
+  if(error.code==='stale')return t('courseStale');
+  if(error.status===413)return t('courseTooLarge');
+  if(error.status===404)return t('courseNotFound');
+  if(error.status===403)return t('courseForbidden');
+  if(error.status===400)return lang==='vi'?error.message:t('courseInvalid');
+  if(error.status>=500)return t('courseServerError');
+  return t('courseFailed');
+}
 function courseFor(row){return courses.find(c=>c.id===row.course_id);}
 function label(row){
   if(row.kind==='daily')return t('daily');
@@ -60,6 +79,76 @@ function list(){
   }
   next();
 }
+function courseLabels(){
+  $('courseTitle').textContent=t(courseEditing===null?'addCourse':'editCourse');
+  const selected=$('courseDay').value;
+  $('courseDay').replaceChildren(...[1,2,3,4,5,6,0].map(d=>new Option(day(d),d)));
+  $('courseDay').value=selected||'1';
+}
+function setCourseBusy(value){
+  courseBusy=value;
+  document.querySelectorAll('#courseForm input,#courseForm select,#courseForm button,#courseDeleteDialog button,#courseList button,#addCourse').forEach(control=>control.disabled=value);
+  $('addCourse').disabled=value||!coursesLoaded;
+}
+function timetable(){
+  const root=$('courseList');root.replaceChildren();
+  if(!coursesLoaded){hint(root,'failed');return;}
+  if(!courses.length){hint(root,'noCourses');return;}
+  for(const weekday of [1,2,3,4,5,6,0]){
+    const group=element('section');group.className='course-day';
+    group.append(element('h3',day(weekday)));
+    const entries=courses.filter(c=>c.weekday===weekday).sort((a,b)=>a.starts.localeCompare(b.starts)||a.id-b.id);
+    if(!entries.length)hint(group,'noClasses');
+    for(const c of entries){
+      const row=element('div'),info=element('div'),actions=element('div');row.className='row';actions.className='actions';
+      info.append(element('strong',subject(c.name,lang)),element('small',c.starts+' – '+c.ends));
+      actions.append(action('edit',t('editCourse')+' '+c.name,()=>editCourse(c)),action('remove',t('removeCourse')+' '+c.name,()=>{
+        if(courseBusy)return;
+        courseDeleting={id:c.id,version:c.version};$('courseDeleteName').textContent=subject(c.name,lang);
+        $('courseDeleteError').textContent='';$('courseDeleteDialog').showModal();
+      }));
+      row.append(info,actions);group.append(row);
+    }
+    root.append(group);
+  }
+}
+function editCourse(course){
+  if(courseBusy||!coursesLoaded)return;
+  courseEditing=course?.id??null;courseVersion=course?.version??null;courseLabels();
+  $('courseName').value=course?.name??'';$('courseDay').value=course?.weekday??1;
+  $('courseStarts').value=course?.starts??'07:00';$('courseEnds').value=course?.ends??'08:30';
+  $('courseError').textContent='';$('courseStatus').textContent='';$('courseEditor').showModal();$('courseName').focus();
+}
+$('addCourse').onclick=()=>editCourse(null);
+$('cancelCourse').onclick=()=>{if(courseBusy)return;$('courseEditor').close();$('addCourse').focus();};
+$('closeCourse').onclick=()=>$('cancelCourse').click();
+$('courseEditor').addEventListener('cancel',event=>{if(courseBusy)event.preventDefault();});
+$('courseDeleteDialog').addEventListener('cancel',event=>{if(courseBusy)event.preventDefault();});
+$('cancelCourseDelete').onclick=()=>{if(!courseBusy)$('courseDeleteDialog').close();};
+$('confirmCourseDelete').onclick=async()=>{
+  if(courseBusy||courseDeleting===null)return;
+  const {id,version}=courseDeleting;setCourseBusy(true);$('courseDeleteError').textContent='';
+  try{
+    await api('courses/'+id,'DELETE',{version});
+    courses=courses.filter(item=>item.id!==id);rows=rows.filter(item=>item.course_id!==id);
+    timetable();list();$('courseStatus').textContent=t('courseRemoved');$('courseDeleteDialog').close();courseDeleting=null;
+  }catch(error){$('courseDeleteError').textContent=courseErrorMessage(error);}
+  finally{setCourseBusy(false);if(!$('courseDeleteDialog').open)$('addCourse').focus();else $('cancelCourseDelete').focus();}
+};
+$('courseForm').onsubmit=async event=>{
+  event.preventDefault();
+  if(courseBusy)return;
+  const body={name:$('courseName').value.trim(),weekday:Number($('courseDay').value),starts:$('courseStarts').value,ends:$('courseEnds').value,...(courseEditing===null?{}:{version:courseVersion})};
+  if(!body.name||body.ends<=body.starts){$('courseError').textContent=t('courseInvalid');return;}
+  setCourseBusy(true);
+  $('courseError').textContent='';
+  try{
+    const {id,version}=await api(courseEditing===null?'courses':'courses/'+courseEditing,courseEditing===null?'POST':'PUT',body);
+    courses=courses.filter(course=>course.id!==id);courses.push({...body,id,version});coursesLoaded=true;
+    $('courseEditor').close();timetable();list();$('courseStatus').textContent=t('courseSaved');
+  }catch(error){$('courseError').textContent=courseErrorMessage(error);}
+  finally{setCourseBusy(false);if(!$('courseEditor').open)$('addCourse').focus();else $('saveCourse').focus();}
+};
 function inbox(){
   $('inbox').replaceChildren();
   if(!inboxOk||!items.length)hint($('inbox'),inboxOk?'noInbox':'failed');
@@ -97,7 +186,8 @@ function paint(){
   document.querySelectorAll('[data-icon]').forEach(n=>icon(n,n.dataset.icon,n.dataset.label?t(n.dataset.label):null));
   if(device)icon($('notify'),'check',t('enabled'));
   if(installed){document.querySelector('.install').hidden=true;}
-  list();inbox();taskList();
+  list();inbox();taskList();timetable();setCourseBusy(courseBusy);
+  if($('courseEditor').open)courseLabels();
 }
 async function refresh(){rows=await api('reminders');loaded=true;list();}
 function fields(){
@@ -105,6 +195,7 @@ function fields(){
   courseTime();
 }
 function open(row){
+  if(reminderBusy)return;
   editing=row?.id??null;$('title').textContent=t(row?'edit':'add');
   $('kind').value=row?.kind??'daily';$('time').value=row?.time??'20:00';$('error').textContent='';
   $('week').querySelectorAll('label').forEach(n=>n.remove());
@@ -157,16 +248,19 @@ $('taskForm').onsubmit=async e=>{
   }catch{$('taskError').textContent=t('failed');}finally{$('saveTask').disabled=false;}
 };
 $('kind').onchange=()=>{fields();if($('kind').value==='course')suggest();};
-$('course').onchange=suggest;$('add').onclick=()=>open(null);$('cancel').onclick=()=>$('editor').close();
+$('course').onchange=suggest;$('add').onclick=()=>open(null);$('cancel').onclick=()=>{if(!reminderBusy)$('editor').close();};
+$('editor').addEventListener('cancel',event=>{if(reminderBusy)event.preventDefault();});
 $('form').onsubmit=async e=>{
   e.preventDefault();
+  if(reminderBusy)return;
   const days=[...$('week').querySelectorAll('input:checked')].map(b=>Number(b.value));
   if($('kind').value==='weekly'&&!days.length){$('error').textContent=t('dayError');return;}
-  const save=document.querySelector('.save');save.disabled=true;
+  const controls=[...$('form').elements];reminderBusy=true;
+  controls.forEach(control=>control.disabled=true);
   try{
     await api(editing?'reminders/'+editing:'reminders',editing?'PUT':'POST',{kind:$('kind').value,time:$('time').value,course_id:Number($('course').value),days});
     $('editor').close();await refresh();
-  }catch{($('editor').open?$('error'):$('status')).textContent=t('failed');}finally{save.disabled=false;}
+  }catch{($('editor').open?$('error'):$('status')).textContent=t('failed');}finally{reminderBusy=false;controls.forEach(control=>control.disabled=false);}
 };
 function guide(title,keys){
   $('guideTitle').textContent=t(title);$('steps').replaceChildren(...keys.map((key,i)=>{
@@ -201,7 +295,7 @@ async function poll(){
   next();setTimeout(poll,5000);
 }
 paint();
-try{courses=await api('courses');await refresh();await refreshTasks();}catch{$('status').textContent=t('failed');}
+try{courses=await api('courses');coursesLoaded=true;timetable();setCourseBusy(false);await refresh();await refreshTasks();}catch{$('status').textContent=t('failed');}
 poll();
 if('serviceWorker' in navigator){
   try{await navigator.serviceWorker.register('/sw.js',{type:'module'});registration=await navigator.serviceWorker.ready;

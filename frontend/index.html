@@ -6,6 +6,11 @@
 <section class="hero"><div><span class="eyebrow" data-t="next">Lần nhắc tiếp theo</span><p id="nextTime">—</p><p id="nextDesc"></p></div><div class="clock" aria-hidden="true"><i></i><b></b></div></section>
 <div class="columns"><section class="panel"><div class="section-head"><h2 data-t="saved">Lịch đã thiết lập</h2><button id="add" data-icon="plus" data-label="add" class="icon primary"></button></div><div id="list"></div></section>
 <section class="panel"><div class="section-head"><h2 data-t="inbox">Thông báo</h2><button id="notify" class="icon" data-icon="bell" data-label="enable"></button></div><div id="inbox" aria-live="polite"></div></section></div>
+<section class="panel timetable" aria-labelledby="timetableTitle">
+<div class="section-head"><h2 id="timetableTitle" data-t="timetable"></h2><button id="addCourse" class="icon primary" data-icon="plus" data-label="addCourse"></button></div>
+
+<p id="courseStatus" role="status"></p><div id="courseList"></div>
+</section>
 <div class="install"><span class="install-mark" data-icon="phone"></span><div><strong data-t="install"></strong><p data-t="installSub"></p></div><button id="install" class="icon" data-icon="download" data-label="install"></button></div>
 <section class="panel"><div class="section-head"><h2 data-t="tasks"></h2><button id="addTask" class="icon primary" data-icon="plus" data-label="newTask"></button></div><div id="tasks"></div></section>
 <p id="status" role="status"></p></main>
@@ -15,6 +20,20 @@
 <label><span data-t="optionalCourse"></span><select id="taskCourse"></select></label>
 <label><span data-t="note"></span><textarea id="taskNote" maxlength="4000"></textarea></label>
 <p id="taskError" role="alert"></p><button id="saveTask" class="save" data-t="saveTask"></button></form></dialog>
+<dialog id="courseEditor" aria-labelledby="courseTitle"><form id="courseForm" aria-labelledby="courseTitle">
+<div class="section-head"><h2 id="courseTitle"></h2><button id="closeCourse" type="button" class="icon" data-icon="close" data-label="close"></button></div>
+<label><span data-t="subject"></span><input id="courseName" type="text" required maxlength="120" autocomplete="off"></label>
+<div class="course-fields"><label><span data-t="weekday"></span><select id="courseDay" required></select></label>
+<label><span data-t="starts"></span><input id="courseStarts" type="time" required></label>
+<label><span data-t="ends"></span><input id="courseEnds" type="time" required></label></div>
+<p id="courseError" role="alert"></p><div class="form-actions"><button id="saveCourse" class="save" data-t="saveCourse"></button><button id="cancelCourse" type="button" class="secondary" data-t="cancel"></button></div>
+</form></dialog>
+<dialog id="courseDeleteDialog" aria-labelledby="courseDeleteTitle" aria-describedby="courseDeleteDescription">
+<h2 id="courseDeleteTitle" data-t="removeCourse"></h2>
+<p id="courseDeleteName"></p><p id="courseDeleteDescription" data-t="courseDelete"></p>
+<p id="courseDeleteError" role="alert"></p>
+<div class="form-actions"><button id="cancelCourseDelete" type="button" class="secondary" data-t="cancel" autofocus></button><button id="confirmCourseDelete" type="button" class="save danger" data-t="removeCourse"></button></div>
+</dialog>
 <dialog id="editor" aria-labelledby="title"><form id="form"><div class="section-head"><h2 id="title"></h2><button type="button" class="icon" id="cancel" data-icon="close" data-label="cancel"></button></div>
 <label><span data-t="kind"></span><select id="kind"><option value="daily" data-t="daily"></option><option value="weekly" data-t="weekly"></option><option value="course" data-t="byCourse"></option></select></label>
 <fieldset id="week" hidden><legend data-t="days"></legend></fieldset><label id="subject" hidden><span data-t="subject"></span><select id="course"></select><small id="courseTime"></small></label>

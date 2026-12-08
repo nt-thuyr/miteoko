@@ -2,8 +2,19 @@ import { createServer } from 'node:http';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
-import { openStore, dispatchDue, saveReminder, demoUser, InputError } from './store.js';
+import { openStore, dispatchDue, saveReminder, saveCourse, deleteCourse, demoUser, InputError } from './store.js';
 import { pushKey, registerDevice, deliverPush } from './push.js';
+
+async function readBody(req) {
+  let raw='';
+  req.setEncoding('utf8');
+  for await (const chunk of req) {
+    raw+=chunk;
+    if (raw.length>8192) { const error=new InputError('Dữ liệu quá dài.'); error.status=413; throw error; }
+  }
+  try { return JSON.parse(raw); } catch { throw new InputError('JSON không hợp lệ.'); }
+}
+
 import {saveTask} from './tasks.js';
 import {checkNotification} from './notification-check.js';
 import {growth,recordWeek} from './levels.js';
@@ -41,7 +52,7 @@ export function makeServer(db) {
         return send(200,{ok:true});
       }
       if (req.method==='GET' && url.pathname==='/api/courses')
-        return send(200,db.prepare('SELECT id,name,weekday,starts,ends FROM courses WHERE user_id=? ORDER BY weekday,starts').all(demoUser));
+        return send(200,db.prepare('SELECT id,name,weekday,starts,ends,version FROM courses WHERE user_id=? ORDER BY (weekday+6)%7,starts,id').all(demoUser));
       if (req.method==='GET' && url.pathname==='/api/notifications')
         return send(200,db.prepare('SELECT id,message,due_minute,checked_at FROM notifications WHERE user_id=? ORDER BY due_minute DESC,id DESC LIMIT 50').all(demoUser));
       if (req.method==='GET' && url.pathname==='/api/levels') return send(200,growth(db));
@@ -66,9 +77,25 @@ export function makeServer(db) {
           return send(saved===null?404:id===null?201:200,saved===null?{error:'Không tìm thấy nhiệm vụ.'}:{id:saved});
         }
       }
+      const courseMatch = /^\/api\/courses(?:\/(\d+))?$/.exec(url.pathname);
+      if (courseMatch) {
+        const id = courseMatch[1] ? Number(courseMatch[1]) : null;
+        if (id !== null && (!Number.isSafeInteger(id) || id < 1)) throw new InputError('ID không hợp lệ.');
+        if (req.method==='GET' && id!==null) {
+          const row=db.prepare('SELECT id,name,weekday,starts,ends,version FROM courses WHERE user_id=? AND id=?').get(demoUser,id);
+          return send(row?200:404,row??{error:'Không tìm thấy môn học.'});
+        }
+        if (req.method==='DELETE' && id!==null)
+          return deleteCourse(db,id,(await readBody(req))?.version) ? send(200,{id}) : send(404,{error:'Không tìm thấy môn học.'});
+        if ((req.method==='POST' && id===null) || (req.method==='PUT' && id!==null)) {
+          const saved=saveCourse(db,id,await readBody(req));
+          return saved===null ? send(404,{error:'Không tìm thấy môn học.'}) : send(id===null?201:200,{id:saved,version:db.prepare('SELECT version FROM courses WHERE id=?').get(saved).version});
+        }
+      }
       const match = /^\/api\/reminders(?:\/(\d+))?$/.exec(url.pathname);
       if (match) {
         const id = match[1] ? Number(match[1]) : null;
+        if (id !== null && (!Number.isSafeInteger(id) || id < 1)) throw new InputError('ID không hợp lệ.');
         if (req.method==='GET' && id===null) {
           const rows=db.prepare('SELECT id,kind,time,days,course_id FROM reminders WHERE user_id=? ORDER BY time,id').all(demoUser);
           return send(200,rows.map(row=>({...row,days:[0,1,2,3,4,5,6].filter(d=>row.days & (1<<d))})));
@@ -77,14 +104,7 @@ export function makeServer(db) {
             db.prepare('DELETE FROM reminders WHERE user_id=? AND id=?').run(demoUser,id).changes)
           return send(200,{id});
         if ((req.method==='POST' && id===null) || (req.method==='PUT' && id!==null)) {
-          let raw='';
-          req.setEncoding('utf8');
-          for await (const chunk of req) {
-            raw+=chunk;
-            if(raw.length>8192) return send(413,{error:'Dữ liệu quá dài.'});
-          }
-          let body;
-          try { body=JSON.parse(raw); } catch {throw new InputError('JSON không hợp lệ.');}
+          const body=await readBody(req);
           const saved=saveReminder(db,id,body);
           if(saved!==null) return send(id===null?201:200,{id:saved});
         }
@@ -92,7 +112,7 @@ export function makeServer(db) {
       send(404,{error:'Không tìm thấy dữ liệu.'});
     } catch(error) {
       if (!(error instanceof InputError)) console.error(error);
-      send(error instanceof InputError?400:500,{error:error instanceof InputError?error.message:'Lỗi máy chủ.'});
+      send(error instanceof InputError?(error.status??400):500,{error:error instanceof InputError?error.message:'Lỗi máy chủ.',...(error.code?{code:error.code}:{})});
     }
   });
 }
@@ -107,7 +127,7 @@ if (process.argv[1] && resolve(process.argv[1])===fileURLToPath(import.meta.url)
   const timer=setInterval(async()=>{
     try {
       dispatchDue(db);
-      recordWeek(db);
+  recordWeek(db);
       if(sending)return;
       sending=true;
       try{await deliverPush(db);}finally{sending=false;}
