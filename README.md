@@ -11,6 +11,8 @@ npm ci
 npm start
 ```
 
+Khi phát triển, dùng `npm run dev` thay cho `npm start` để server tự khởi động lại khi mã backend thay đổi. Nếu đang chạy `npm start`, cần dừng bằng Ctrl+C và chạy lại sau khi sửa backend; tải lại trình duyệt chỉ cập nhật giao diện.
+
 Mở [MiteOko](http://127.0.0.1:3000). Kiểm thử bằng `npm test`. SQLite tự tạo trong `data/`.
 
 ## Dùng trên điện thoại
@@ -19,3 +21,38 @@ Bản demo dùng chung một sinh viên. Để thử trên điện thoại, dùn
 
 Mở địa chỉ HTTPS trên điện thoại. Trên iOS 16.4+, thêm app vào màn hình chính rồi mở từ biểu tượng. Trên Android, chọn cài ứng dụng trong trình duyệt hỗ trợ. Chạm chuông và cấp quyền để nhận Web Push sau khi đóng app.
 
+## Thời khóa biểu và API
+
+Mục **Thời khóa biểu** trên trang chính hỗ trợ thêm, sửa, xóa môn học, nhóm theo thứ từ thứ Hai đến Chủ nhật. Popup thêm/sửa có nút lưu và hủy; xóa môn dùng popup xác nhận riêng, dùng chung ngôn ngữ và chế độ sáng/tối với trang hiện tại.
+
+| API | Chức năng |
+| --- | --- |
+| `GET /api/courses` | Danh sách môn học theo thứ, giờ bắt đầu |
+| `GET /api/courses/:id` | Chi tiết môn học |
+| `POST /api/courses` | Thêm môn học |
+| `PUT /api/courses/:id` | Thay thế thông tin môn học |
+| `DELETE /api/courses/:id` | Xóa môn học và lịch nhắc gắn với môn học |
+| `GET /api/reminders` | Danh sách lịch nhắc |
+| `POST /api/reminders` | Tạo lịch nhắc |
+| `PUT /api/reminders/:id` | Thay thế lịch nhắc |
+| `DELETE /api/reminders/:id` | Xóa lịch nhắc |
+
+Body môn học: `{"name":"ITSS2","weekday":1,"starts":"09:00","ends":"10:30"}`. `weekday`: 0 = Chủ nhật, 1–6 = thứ Hai–thứ Bảy. Tên sau khi bỏ khoảng trắng đầu/cuối dài 1–120 ký tự; giờ theo `HH:mm`, kết thúc sau bắt đầu trong cùng ngày.
+
+Body lịch nhắc:
+
+- Hằng ngày: `{"kind":"daily","time":"20:00"}`.
+- Hằng tuần: `{"kind":"weekly","time":"20:00","days":[1,3,5]}`.
+- Theo môn học: `{"kind":"course","time":"08:30","course_id":1}`.
+
+Lịch theo môn lấy thứ từ thời khóa biểu; giờ nhắc là giờ người dùng chọn, không tự thay đổi theo giờ bắt đầu môn. Khi sửa thứ của môn, lịch nhắc theo thứ mới. Khi xóa môn, xóa các lịch nhắc liên quan nhưng giữ lịch sử thông báo và nhiệm vụ (bỏ liên kết môn học của nhiệm vụ).
+
+Tạo thành công trả `201`, sửa/xóa trả `200`, kèm `{id}`; dữ liệu sai trả `400`, ID không tồn tại trả `404`, body quá lớn trả `413`, lỗi máy chủ trả `500`, kèm `{error}`. API hiện sử dụng tài khoản demo chung, chưa có đăng nhập riêng. Kiểm thử gọi trực tiếp bộ xử lý HTTP để có thể chạy trong môi trường chặn mở cổng.
+
+### Trùng giờ và sửa đồng thời
+
+- Không cho lưu hai môn chồng giờ trong cùng ngày; giờ kết thúc của môn trước có thể bằng giờ bắt đầu của môn sau. Khi sửa, không so trùng với chính môn đang sửa.
+- `GET /api/courses` và `GET /api/courses/:id` trả thêm `version`. Tạo mới trả `{id,version:1}`; mỗi lần sửa thành công tăng `version`.
+- `PUT /api/courses/:id` phải kèm `version` đã đọc trong JSON. `DELETE /api/courses/:id` gửi JSON `{"version":1}` với phiên bản hiện tại.
+- Nếu phiên bản đã thay đổi, trả `409` và `code: "stale"`; nếu trùng giờ, trả `409` và `code: "overlap"`. Thao tác bị từ chối không sửa dữ liệu hay xóa lịch nhắc. Tải lại trang trước khi sửa/xóa bản đã thay đổi ở tab khác.
+- Database cũ tự bổ sung phiên bản khi khởi động server. Các môn trùng giờ đã tồn tại không tự bị xóa; quy tắc áp dụng khi thêm/sửa môn.

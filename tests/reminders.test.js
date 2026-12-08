@@ -1,3 +1,4 @@
+import {request} from './helpers/request.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {mkdtempSync,rmSync} from 'node:fs';
@@ -37,10 +38,8 @@ test('Ba kiểu lịch, giờ Việt Nam, khởi động lại và chống gửi
 test('HTTP phục vụ frontend, TKB mẫu, CRUD và kiểm tra đầu vào',async t=>{
   const db=openStore(':memory:');
   const server=makeServer(db);
-  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
-  t.after(async()=>{await new Promise(resolve=>server.close(resolve));db.close();});
-  const base='http://127.0.0.1:'+server.address().port;
-  const api=(path,method='GET',body)=>fetch(base+path,{method,body:JSON.stringify(body)});
+  t.after(()=>db.close());
+  const api=(path,method='GET',body)=>request(server,path,method,body);
   assert.match(await (await api('/')).text(),/Lịch đã thiết lập/);
   for(const path of ['/app.js','/style.css']) assert.equal((await api(path)).status,200);
   assert.equal((await (await api('/api/courses')).json()).length,5);
