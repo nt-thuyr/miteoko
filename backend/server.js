@@ -6,6 +6,7 @@ import { openStore, dispatchDue, saveReminder, demoUser, InputError } from './st
 import { pushKey, registerDevice, deliverPush } from './push.js';
 import {saveTask} from './tasks.js';
 import {checkNotification} from './notification-check.js';
+import {growth,recordWeek} from './levels.js';
 
 export function makeServer(db) {
   const assets = new Map(Object.entries({
@@ -43,6 +44,7 @@ export function makeServer(db) {
         return send(200,db.prepare('SELECT id,name,weekday,starts,ends FROM courses WHERE user_id=? ORDER BY weekday,starts').all(demoUser));
       if (req.method==='GET' && url.pathname==='/api/notifications')
         return send(200,db.prepare('SELECT id,message,due_minute,checked_at FROM notifications WHERE user_id=? ORDER BY due_minute DESC,id DESC LIMIT 50').all(demoUser));
+      if (req.method==='GET' && url.pathname==='/api/levels') return send(200,growth(db));
       const checked = /^\/api\/notifications\/(\d+)\/check$/.exec(url.pathname);
       if (checked && req.method==='POST') {
         const result=checkNotification(db,Number(checked[1]));
@@ -100,10 +102,12 @@ if (process.argv[1] && resolve(process.argv[1])===fileURLToPath(import.meta.url)
   mkdirSync(dirname(path),{recursive:true});
   const db=openStore(path);
   dispatchDue(db);
+  recordWeek(db);
   let sending=false;
   const timer=setInterval(async()=>{
     try {
       dispatchDue(db);
+      recordWeek(db);
       if(sending)return;
       sending=true;
       try{await deliverPush(db);}finally{sending=false;}
