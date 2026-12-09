@@ -37,7 +37,8 @@ export async function deliverPush(db, send=webpush.sendNotification.bind(webpush
         const keys=pushKey(db);
         const subject=process.env.VAPID_SUBJECT || 'mailto:developer@localhost.localdomain';
         await send(JSON.parse(device.subscription),JSON.stringify({id:item.id,message:item.message,lang:device.lang}),{
-          TTL:300,timeout:10000,vapidDetails:{subject,publicKey:keys.public_key,privateKey:keys.private_key}
+          TTL:300,timeout:10000,topic:'reminder-'+item.id,
+          vapidDetails:{subject,publicKey:keys.public_key,privateKey:keys.private_key}
         });
         db.prepare('UPDATE push_devices SET last_id=? WHERE endpoint=?').run(item.id,device.endpoint);
       } catch(error) {

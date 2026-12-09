@@ -57,3 +57,42 @@ test('HTTP phục vụ frontend, TKB mẫu, CRUD và kiểm tra đầu vào',asy
   assert.deepEqual(await (await api(path)).json(),[]);
   assert.deepEqual(await (await api('/api/notifications')).json(),[]);
 });
+
+test('Lịch theo môn lưu nguyên nhóm, đổi giờ học và gửi đúng ngày trước nửa đêm',async t=>{
+  const db=openStore(':memory:');t.after(()=>db.close());
+  const server=makeServer(db);
+  const put=(ids,lead)=>request(server,'/api/timetable-reminders','PUT',{course_ids:ids,minutes_before:lead});
+  assert.equal((await put([1,3],45)).status,200);
+  assert.equal((await put([1,999],15)).status,400);
+  const list=()=>db.prepare('SELECT id,course_id,time FROM reminders ORDER BY course_id').all();
+  const before=list();
+  assert.deepEqual(before.map(r=>r.time),['06:15','08:15']);
+  await put([1],45);
+  assert.equal(list()[0].id,before[0].id);
+  assert.equal(list().length,1);
+  const course=(await (await request(server,'/api/courses/1')).json());
+  assert.equal((await request(server,'/api/courses/1','PUT',{...course,starts:'00:15'})).status,200);
+  assert.equal(list()[0].time,'23:30');
+  const sunday=Date.parse('2099-01-04T23:30:00+07:00')/60000;
+  assert.equal(new Date((sunday+420)*60000).getUTCDay(),0);
+  db.prepare('UPDATE scheduler SET last_minute=?').run(sunday-1);
+  dispatchDue(db,sunday);dispatchDue(db,sunday);
+  assert.equal(db.prepare('SELECT COUNT(*) n FROM notifications').get().n,1);
+  assert.equal((await put([],30)).status,200);assert.equal(list().length,0);
+});
+
+test('Các cụm nhắc độc lập, một môn có thể có nhiều mốc',async t=>{
+  const db=openStore(':memory:');t.after(()=>db.close());
+  const server=makeServer(db),path='/api/timetable-reminders';
+  const save=(method,group,ids,lead)=>request(server,path+group,method,{course_ids:ids,minutes_before:lead});
+  await save('PUT','',[3],30);
+  const a=await (await save('POST','',[1,2],15)).json();
+  const b=await (await save('POST','',[2],45)).json();
+  assert.ok(a.group_id && b.group_id && a.group_id!==b.group_id);
+  assert.equal((await save('POST','',[2],15)).status,409);
+  await save('PUT','/'+a.group_id,[1],20);
+  const rows=async()=>(await request(server,'/api/reminders')).json();
+  assert.deepEqual((await rows()).map(r=>r.minutes_before).sort((x,y)=>x-y),[20,30,45]);
+  await save('PUT','/'+a.group_id,[],0);
+  assert.deepEqual((await rows()).map(r=>r.group_id).sort(),[b.group_id,'legacy'].sort());
+});

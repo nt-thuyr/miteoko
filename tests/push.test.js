@@ -16,7 +16,15 @@ test('Mỗi thiết bị nhận đúng lịch mới, đúng ngôn ngữ, không 
   insert.run(2,currentMinute(),message);
   registerDevice(db,{subscription,lang:'ja'});
   const sent=[];
-  const send=async(sub,payload)=>{assert.deepEqual(sub,subscription);sent.push(JSON.parse(payload));};
+  const send=async(sub,payload,options)=>{
+    assert.deepEqual(sub,subscription);
+    assert.equal(options.topic,'reminder-'+JSON.parse(payload).id);
+    sent.push(JSON.parse(payload));
+  };
+  await deliverPush(db,async()=>{throw new Error('Temporary network failure');});
+  await deliverPush(db,send);
+  assert.equal(sent.length,0);
+  db.exec('UPDATE push_devices SET retry_at=0');
   await deliverPush(db,send);await deliverPush(db,send);
   assert.deepEqual(sent,[{id:2,lang:'ja',message}]);
   assert.match(notificationText(message,'ja'),/コンピュータネットワーク/);

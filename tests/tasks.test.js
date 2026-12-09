@@ -33,4 +33,10 @@ test('HTTP task CRUD',async t=>{
   assert.equal((await api('tasks/'+id)).status,200);
   assert.equal((await api('tasks/'+id,'PUT',{title:'Sửa',deadline:'2026-12-10T23:00+07:00'})).status,200);
   assert.equal((await api('tasks/999')).status,404);
+  const quick=await api('tasks','POST',{title:'Chỉ nhập tên'});
+  assert.equal(quick.status,201);
+  const quickId=(await quick.json()).id;
+  assert.equal((await (await api('tasks/'+quickId)).json()).deadline,null);
+  assert.equal((await api('tasks/'+id,'PUT',{title:'Xóa hạn',deadline:null})).status,200);
+  assert.equal((await (await api('tasks/'+id)).json()).deadline,null);
 });

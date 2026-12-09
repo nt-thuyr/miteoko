@@ -15,9 +15,23 @@ async function readBody(req) {
   try { return JSON.parse(raw); } catch { throw new InputError('JSON không hợp lệ.'); }
 }
 
-import {saveTask} from './tasks.js';
+import {saveTask,setTaskStatus} from './tasks.js';
+import {saveTimetableReminders} from './store.js';
 import {checkNotification} from './notification-check.js';
 import {growth,recordWeek} from './levels.js';
+
+function rewardResult(db,action){
+  const total=db.prepare('SELECT COALESCE(SUM(points),0) AS points FROM exp_events WHERE user_id=?');
+  db.exec('BEGIN IMMEDIATE');
+  try{
+    const before=total.get(demoUser).points;
+    const result=action();
+    const after=total.get(demoUser).points;
+    db.exec('COMMIT');
+    const level=1+Math.floor(after/100);
+    return result && {...result,exp_delta:after-before,level_up:level>1+Math.floor(before/100)?level:null};
+  }catch(error){db.exec('ROLLBACK');throw error;}
+}
 
 export function makeServer(db) {
   const assets = new Map(Object.entries({
@@ -27,6 +41,10 @@ export function makeServer(db) {
     'sw.js':'text/javascript','ui.js':'text/javascript','notification-text.js':'text/javascript',
     'manifest.webmanifest':'application/manifest+json','icon-192.png':'image/png','icon-512.png':'image/png'
   })) assets.set('/'+name,[name,type]);
+  for(const weight of ['Regular','SemiBold']){
+    const file='fonts/ChakraPetch-'+weight+'.ttf';
+    assets.set('/'+file,[file,'font/ttf']);
+  }
   return createServer(async (req,res)=>{
     const url = new URL(req.url,'http://localhost');
     const send = (status, data) => {
@@ -53,20 +71,39 @@ export function makeServer(db) {
       }
       if (req.method==='GET' && url.pathname==='/api/courses')
         return send(200,db.prepare('SELECT id,name,weekday,starts,ends,version FROM courses WHERE user_id=? ORDER BY (weekday+6)%7,starts,id').all(demoUser));
+      if (req.method==='DELETE' && url.pathname==='/api/notifications/checked') {
+        const result=db.prepare('UPDATE notifications SET archived_at=? WHERE user_id=? AND checked_at IS NOT NULL AND archived_at IS NULL').run(new Date().toISOString(),demoUser);
+        return send(200,{archived:result.changes});
+      }
       if (req.method==='GET' && url.pathname==='/api/notifications')
-        return send(200,db.prepare('SELECT id,message,due_minute,checked_at FROM notifications WHERE user_id=? ORDER BY due_minute DESC,id DESC LIMIT 50').all(demoUser));
+        return send(200,db.prepare('SELECT id,message,due_minute,checked_at FROM notifications WHERE user_id=? AND archived_at IS NULL ORDER BY due_minute DESC,id DESC LIMIT 50').all(demoUser));
       if (req.method==='GET' && url.pathname==='/api/levels') return send(200,growth(db));
       const checked = /^\/api\/notifications\/(\d+)\/check$/.exec(url.pathname);
       if (checked && req.method==='POST') {
-        const result=checkNotification(db,Number(checked[1]));
+        const result=rewardResult(db,()=>checkNotification(db,Number(checked[1])));
         return send(result?200:404,result??{error:'Không tìm thấy thông báo.'});
+      }
+      if(req.method==='DELETE' && url.pathname==='/api/tasks/completed'){
+        const cleared=db.prepare("UPDATE tasks SET archived_at=? WHERE user_id=? AND archived_at IS NULL AND completed_at IS NOT NULL")
+          .run(new Date().toISOString(),demoUser).changes;
+        return send(200,{cleared});
       }
       const taskMatch=/^\/api\/tasks(?:\/(\d+))?$/.exec(url.pathname);
       if(taskMatch) {
         const id=taskMatch[1]?Number(taskMatch[1]):null;
+        if(req.method==='PATCH' && id!==null){
+          const {status}=await readBody(req)??{};
+          const result=rewardResult(db,()=>setTaskStatus(db,id,status));
+          return send(result?200:404,result??{error:'Không tìm thấy nhiệm vụ.'});
+        }
+        if(req.method==='DELETE' && id!==null){
+          const removed=db.prepare('UPDATE tasks SET archived_at=? WHERE id=? AND user_id=? AND archived_at IS NULL')
+            .run(new Date().toISOString(),id,demoUser).changes;
+          return send(removed?200:404,removed?{id}:{error:'Không tìm thấy nhiệm vụ.'});
+        }
         if(req.method==='GET') {
-          const select='SELECT id,title,deadline,course_id,note,completed_at FROM tasks WHERE user_id=?';
-          const result=id===null?db.prepare(select+' ORDER BY deadline,id').all(demoUser):db.prepare(select+' AND id=?').get(demoUser,id);
+          const select="SELECT id,title,NULLIF(deadline,'') AS deadline,course_id,note,completed_at FROM tasks WHERE user_id=? AND archived_at IS NULL";
+          const result=id===null?db.prepare(select+' ORDER BY deadline IS NULL,deadline,id').all(demoUser):db.prepare(select+' AND id=?').get(demoUser,id);
           return send(result?200:404,result??{error:'Không tìm thấy nhiệm vụ.'});
         }
         if((req.method==='POST'&&id===null)||(req.method==='PUT'&&id!==null)) {
@@ -92,13 +129,19 @@ export function makeServer(db) {
           return saved===null ? send(404,{error:'Không tìm thấy môn học.'}) : send(id===null?201:200,{id:saved,version:db.prepare('SELECT version FROM courses WHERE id=?').get(saved).version});
         }
       }
+      const timetable=/^\/api\/timetable-reminders(?:\/([a-z0-9-]+))?$/.exec(url.pathname);
+      if(timetable && (req.method==='PUT' || (req.method==='POST'&&!timetable[1]))){
+        const creating=req.method==='POST';
+        const group=saveTimetableReminders(db,await readBody(req),undefined,creating?null:(timetable[1]??'legacy'));
+        return send(creating?201:200,{ok:true,group_id:group});
+      }
       const match = /^\/api\/reminders(?:\/(\d+))?$/.exec(url.pathname);
       if (match) {
         const id = match[1] ? Number(match[1]) : null;
         if (id !== null && (!Number.isSafeInteger(id) || id < 1)) throw new InputError('ID không hợp lệ.');
         if (req.method==='GET' && id===null) {
-          const rows=db.prepare('SELECT id,kind,time,days,course_id FROM reminders WHERE user_id=? ORDER BY time,id').all(demoUser);
-          return send(200,rows.map(row=>({...row,days:[0,1,2,3,4,5,6].filter(d=>row.days & (1<<d))})));
+          const rows=db.prepare('SELECT id,kind,time,days,course_id,minutes_before,group_id FROM reminders WHERE user_id=? ORDER BY time,id').all(demoUser);
+          return send(200,rows.map(({minutes_before,group_id,...row})=>({...row,...(minutes_before===null?{}:{minutes_before,group_id}),days:[0,1,2,3,4,5,6].filter(d=>row.days & (1<<d))})));
         }
         if (req.method==='DELETE' && id!==null &&
             db.prepare('DELETE FROM reminders WHERE user_id=? AND id=?').run(demoUser,id).changes)

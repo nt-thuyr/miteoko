@@ -1,4 +1,5 @@
 import { DatabaseSync } from 'node:sqlite';
+import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
 export const demoUser = 1;
@@ -25,6 +26,14 @@ export function openStore(path) {
     } catch(error) { db.exec('ROLLBACK');db.close();throw error; }
     db.exec('PRAGMA foreign_keys=ON');
   }
+  if(!db.prepare('PRAGMA table_info(notifications)').all().some(column=>column.name==='archived_at'))
+    db.exec('ALTER TABLE notifications ADD COLUMN archived_at TEXT');
+  if(!db.prepare('PRAGMA table_info(tasks)').all().some(column=>column.name==='archived_at'))
+    db.exec('ALTER TABLE tasks ADD COLUMN archived_at TEXT');
+  if(!db.prepare('PRAGMA table_info(reminders)').all().some(column=>column.name==='minutes_before'))
+    db.exec('ALTER TABLE reminders ADD COLUMN minutes_before INTEGER');
+  if(!db.prepare('PRAGMA table_info(reminders)').all().some(column=>column.name==='group_id'))
+    db.exec("ALTER TABLE reminders ADD COLUMN group_id TEXT NOT NULL DEFAULT 'legacy'");
   if(!db.prepare('PRAGMA table_info(courses)').all().some(column=>column.name==='version'))
     db.exec('ALTER TABLE courses ADD COLUMN version INTEGER NOT NULL DEFAULT 1');
   db.exec('BEGIN IMMEDIATE');
@@ -39,6 +48,23 @@ export function openStore(path) {
       ]) insert.run(...row);
     }
     db.prepare('INSERT OR IGNORE INTO scheduler VALUES (1,?)').run(currentMinute()-1);
+    // Credit actions saved by versions that recorded completion before awarding EXP.
+    const reversed=db.prepare('DELETE FROM exp_events WHERE task_id IN (SELECT id FROM tasks WHERE completed_at IS NULL)').run();
+    const credits=db.prepare(`
+      INSERT INTO exp_events(user_id,task_id,notification_id,points,earned_at)
+      SELECT user_id,id,NULL,CASE WHEN julianday(completed_at)>julianday(deadline) THEN 5 ELSE 10 END,completed_at FROM tasks
+      WHERE completed_at IS NOT NULL AND NOT EXISTS(SELECT 1 FROM exp_events WHERE task_id=tasks.id)
+      UNION ALL
+      SELECT user_id,NULL,id,10,checked_at FROM notifications
+      WHERE checked_at IS NOT NULL AND NOT EXISTS(SELECT 1 FROM exp_events WHERE notification_id=notifications.id)
+      ORDER BY 5`).run();
+    if(credits.changes || reversed.changes){
+      db.exec(`UPDATE weekly_levels AS w SET (total_exp,level)=(
+        SELECT COALESCE(SUM(points),0),1+CAST(COALESCE(SUM(points),0)/100 AS INTEGER)
+        FROM exp_events e WHERE e.user_id=w.user_id
+        AND date(e.earned_at,'+7 hours')<date(w.week_start,'+7 days')
+      )`);
+    }
     db.exec('COMMIT');
   } catch (error) {
     db.exec('ROLLBACK');
@@ -74,6 +100,11 @@ export function saveCourse(db, id, body, minute=currentMinute()) {
       db.prepare('UPDATE courses SET name=?,weekday=?,starts=?,ends=?,version=version+1 WHERE user_id=? AND id=?').run(...args,demoUser,id);
       if(previous.weekday!==weekday)
         db.prepare('UPDATE reminders SET effective_minute=MAX(effective_minute,?) WHERE user_id=? AND course_id=?').run(minute,demoUser,id);
+      const relative=db.prepare('SELECT id,time,minutes_before FROM reminders WHERE course_id=? AND minutes_before IS NOT NULL').all(id);
+      for(const reminder of relative){
+        const time=beforeClass(starts,reminder.minutes_before);
+        if(time!==reminder.time)db.prepare('UPDATE reminders SET time=?,effective_minute=? WHERE id=?').run(time,minute,reminder.id);
+      }
     }
     db.exec('COMMIT');return saved;
   } catch(error) { db.exec('ROLLBACK'); throw error; }
@@ -115,7 +146,42 @@ export function saveReminder(db, id, body, minute=currentMinute()) {
   const args = [kind,time,mask,kind==='course' ? course_id : null,minute];
   if (id === null)
     return Number(db.prepare('INSERT INTO reminders(kind,time,days,course_id,effective_minute,user_id) VALUES (?,?,?,?,?,?)').run(...args,demoUser).lastInsertRowid);
-  return db.prepare('UPDATE reminders SET kind=?,time=?,days=?,course_id=?,effective_minute=? WHERE user_id=? AND id=?').run(...args,demoUser,id).changes ? id : null;
+  return db.prepare('UPDATE reminders SET minutes_before=NULL,kind=?,time=?,days=?,course_id=?,effective_minute=? WHERE user_id=? AND id=?').run(...args,demoUser,id).changes ? id : null;
+}
+
+function beforeClass(starts,lead){
+  const [h,m]=starts.split(':').map(Number);
+  const mins=(h*60+m-lead+1440)%1440;
+  return [Math.floor(mins/60),mins%60].map(n=>String(n).padStart(2,'0')).join(':');
+}
+
+export function saveTimetableReminders(db,body,minute=currentMinute(),group='legacy'){
+  const {course_ids:ids,minutes_before:lead}=body??{};
+  if(!Array.isArray(ids)||ids.some(id=>!Number.isSafeInteger(id))||!Number.isInteger(lead)||lead<0||lead>1439)
+    throw new InputError('Chọn môn và số phút từ 0 đến 1439.');
+  const selected=new Set(ids);
+  const creating=group===null;
+  if(creating&&!selected.size)throw new InputError('Chọn ít nhất một buổi học.');
+  group??=randomUUID();
+  db.exec('BEGIN IMMEDIATE');
+  try{
+    const courses=db.prepare('SELECT id,starts FROM courses WHERE user_id=?').all(demoUser);
+    if([...selected].some(id=>!courses.some(c=>c.id===id)))throw new InputError('Môn học không còn trong thời khóa biểu.');
+    const existing=db.prepare('SELECT * FROM reminders WHERE user_id=? AND minutes_before IS NOT NULL AND group_id=?').all(demoUser,group);
+    if(!creating && group!=='legacy' && !existing.length)throw conflict('stale','Cụm lịch này đã bị xóa.');
+    const others=db.prepare('SELECT course_id FROM reminders WHERE user_id=? AND minutes_before=? AND group_id<>?').all(demoUser,lead,group);
+    if(others.some(row=>selected.has(row.course_id)))throw conflict('duplicateReminder','Buổi học đã có cùng mốc nhắc ở cụm khác.');
+    for(const r of existing){
+      if(!selected.has(r.course_id))db.prepare('DELETE FROM reminders WHERE id=?').run(r.id);
+    }
+    for(const c of courses.filter(c=>selected.has(c.id))){
+      const time=beforeClass(c.starts,lead),old=existing.find(r=>r.course_id===c.id);
+      if(!old)db.prepare("INSERT INTO reminders(user_id,kind,time,days,course_id,effective_minute,minutes_before,group_id) VALUES (?,'course',?,0,?,?,?,?)").run(demoUser,time,c.id,minute,lead,group);
+      else if(old.minutes_before!==lead)db.prepare('UPDATE reminders SET time=?,minutes_before=?,effective_minute=? WHERE id=?').run(time,lead,minute,old.id);
+    }
+    db.exec('COMMIT');
+    return group;
+  }catch(error){db.exec('ROLLBACK');throw error;}
 }
 
 // Giờ Việt Nam (UTC+7), kể cả khi máy chủ chạy ở múi giờ khác.
@@ -123,7 +189,7 @@ export function dispatchDue(db, now=currentMinute()) {
   db.exec('BEGIN IMMEDIATE');
   try {
     const {last_minute:last} = db.prepare('SELECT last_minute FROM scheduler WHERE id=1').get();
-    const schedules = db.prepare('SELECT r.*, c.name,c.weekday FROM reminders r LEFT JOIN courses c ON r.course_id=c.id').all();
+    const schedules = db.prepare('SELECT r.*, c.name,c.weekday,c.starts FROM reminders r LEFT JOIN courses c ON r.course_id=c.id').all();
     const insert = db.prepare('INSERT OR IGNORE INTO notifications(user_id,reminder_key,due_minute,message) VALUES (?,?,?,?)');
     // Xét lại phút hiện tại để nhận cả lịch vừa lưu trong phút này.
     for (let minute=Math.max(last,now-1440); minute<=now; minute++) {
@@ -133,7 +199,8 @@ export function dispatchDue(db, now=currentMinute()) {
       for (const r of schedules) {
         if (minute<r.effective_minute || r.time!==time) continue;
         if (r.kind==='weekly' && !(r.days & (1<<day))) continue;
-        if (r.kind==='course' && r.weekday!==day) continue;
+        const previousDay=r.minutes_before!=null && r.time>r.starts;
+        if (r.kind==='course' && (r.weekday+(previousDay?6:0))%7!==day) continue;
         insert.run(r.user_id,r.id,minute,'Đến giờ kiểm tra Teams/Slack'+(r.name ? ' cho môn '+r.name : '')+'.');
       }
     }
