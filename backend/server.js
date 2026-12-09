@@ -15,6 +15,10 @@ async function readBody(req) {
   try { return JSON.parse(raw); } catch { throw new InputError('JSON không hợp lệ.'); }
 }
 
+import {saveTask} from './tasks.js';
+import {checkNotification} from './notification-check.js';
+import {growth,recordWeek} from './levels.js';
+
 export function makeServer(db) {
   const assets = new Map(Object.entries({
     '/':['index.html','text/html'], '/app.js':['app.js','text/javascript'], '/style.css':['style.css','text/css']
@@ -50,7 +54,29 @@ export function makeServer(db) {
       if (req.method==='GET' && url.pathname==='/api/courses')
         return send(200,db.prepare('SELECT id,name,weekday,starts,ends,version FROM courses WHERE user_id=? ORDER BY (weekday+6)%7,starts,id').all(demoUser));
       if (req.method==='GET' && url.pathname==='/api/notifications')
-        return send(200,db.prepare('SELECT id,message,due_minute FROM notifications WHERE user_id=? ORDER BY due_minute DESC,id DESC LIMIT 50').all(demoUser));
+        return send(200,db.prepare('SELECT id,message,due_minute,checked_at FROM notifications WHERE user_id=? ORDER BY due_minute DESC,id DESC LIMIT 50').all(demoUser));
+      if (req.method==='GET' && url.pathname==='/api/levels') return send(200,growth(db));
+      const checked = /^\/api\/notifications\/(\d+)\/check$/.exec(url.pathname);
+      if (checked && req.method==='POST') {
+        const result=checkNotification(db,Number(checked[1]));
+        return send(result?200:404,result??{error:'Không tìm thấy thông báo.'});
+      }
+      const taskMatch=/^\/api\/tasks(?:\/(\d+))?$/.exec(url.pathname);
+      if(taskMatch) {
+        const id=taskMatch[1]?Number(taskMatch[1]):null;
+        if(req.method==='GET') {
+          const select='SELECT id,title,deadline,course_id,note,completed_at FROM tasks WHERE user_id=?';
+          const result=id===null?db.prepare(select+' ORDER BY deadline,id').all(demoUser):db.prepare(select+' AND id=?').get(demoUser,id);
+          return send(result?200:404,result??{error:'Không tìm thấy nhiệm vụ.'});
+        }
+        if((req.method==='POST'&&id===null)||(req.method==='PUT'&&id!==null)) {
+          let raw='';req.setEncoding('utf8');
+          for await(const chunk of req){raw+=chunk;if(raw.length>16384)return send(413,{error:'Dữ liệu quá dài.'});}
+          let body;try{body=JSON.parse(raw);}catch{throw new InputError('JSON không hợp lệ.');}
+          const saved=saveTask(db,id,body);
+          return send(saved===null?404:id===null?201:200,saved===null?{error:'Không tìm thấy nhiệm vụ.'}:{id:saved});
+        }
+      }
       const courseMatch = /^\/api\/courses(?:\/(\d+))?$/.exec(url.pathname);
       if (courseMatch) {
         const id = courseMatch[1] ? Number(courseMatch[1]) : null;
@@ -96,10 +122,12 @@ if (process.argv[1] && resolve(process.argv[1])===fileURLToPath(import.meta.url)
   mkdirSync(dirname(path),{recursive:true});
   const db=openStore(path);
   dispatchDue(db);
+  recordWeek(db);
   let sending=false;
   const timer=setInterval(async()=>{
     try {
       dispatchDue(db);
+  recordWeek(db);
       if(sending)return;
       sending=true;
       try{await deliverPush(db);}finally{sending=false;}

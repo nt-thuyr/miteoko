@@ -1,6 +1,7 @@
 import {lang,setLanguage,t,day,icon,element} from './ui.js';
 import {subject,notificationText} from './notification-text.js';
 const $=id=>document.getElementById(id);
+let tasks=[],taskEditing=null;
 let courseDeleting=null,courseEditing=null,courseVersion=null,coursesLoaded=false,courseBusy=false,reminderBusy=false;
 let courses=[],rows=[],items=[],editing=null,promptInstall,device,registration,inboxOk=true,loaded=false;
 let installed=matchMedia('(display-mode: standalone)').matches || navigator.standalone;
@@ -155,7 +156,14 @@ function inbox(){
   for(const item of items){
     const line=element('div'),info=element('div');line.className='row';
     info.append(element('strong',notificationText(item.message,lang)),element('small',new Date(item.due_minute*60000).toLocaleString(lang,{timeZone:'Asia/Ho_Chi_Minh'})));
-    line.append(info);$('inbox').append(line);
+    const button=element('button',t(item.checked_at?'checked':'checkNotification'));
+    button.type='button';button.disabled=Boolean(item.checked_at);
+    button.onclick=async()=>{
+      button.disabled=true;
+      try{const saved=await api('notifications/'+item.id+'/check','POST',{});item.checked_at=saved.checked_at;inbox();}
+      catch{$('status').textContent=t('failed');button.disabled=false;}
+    };
+    line.append(info,button);$('inbox').append(line);
   }
 }
 const systemTheme=matchMedia('(prefers-color-scheme: dark)');
@@ -178,12 +186,13 @@ function paint(){
   document.querySelectorAll('[data-icon]').forEach(n=>icon(n,n.dataset.icon,n.dataset.label?t(n.dataset.label):null));
   if(device)icon($('notify'),'check',t('enabled'));
   if(installed){document.querySelector('.install').hidden=true;}
-  list();inbox();timetable();setCourseBusy(courseBusy);
+  list();inbox();taskList();timetable();setCourseBusy(courseBusy);
   if($('courseEditor').open)courseLabels();
 }
 async function refresh(){rows=await api('reminders');loaded=true;list();}
 function fields(){
   $('week').hidden=$('kind').value!=='weekly';$('subject').hidden=$('kind').value!=='course';$('course').required=!$('subject').hidden;
+  courseTime();
 }
 function open(row){
   if(reminderBusy)return;
@@ -202,7 +211,42 @@ function suggest(){
   const c=courses.find(c=>c.id===Number($('course').value));if(!c)return;
   const [h,m]=c.starts.split(':').map(Number),mins=Math.max(0,h*60+m-30);
   $('time').value=[Math.floor(mins/60),mins%60].map(n=>String(n).padStart(2,'0')).join(':');
+  courseTime();
 }
+function courseTime(){
+  const c=courses.find(c=>c.id===Number($('course').value));
+  $('courseTime').textContent=c?t('courseTime')+': '+day(c.weekday)+' '+c.starts+'–'+c.ends:'';
+}
+function taskList(){
+  $('tasks').replaceChildren();
+  if(!tasks.length)hint($('tasks'),'noTasks');
+  for(const task of tasks){
+    const line=element('div'),info=element('div');line.className='row';
+    info.append(element('strong',task.title),element('small',new Date(task.deadline).toLocaleString(lang,{timeZone:'Asia/Ho_Chi_Minh'})+' · '+t(task.completed_at?'completed':'pending')));
+    line.append(info,action('edit',t('saveTask'),()=>openTask(task)));$('tasks').append(line);
+  }
+}
+async function refreshTasks(){tasks=await api('tasks');taskList();}
+function openTask(task){
+  taskEditing=task?.id??null;
+  $('taskTitle').value=task?.title??'';
+  $('taskDeadline').value=task?new Date(Date.parse(task.deadline)+420*60000).toISOString().slice(0,16):'';
+  $('taskCourse').replaceChildren(new Option(t('none'),''),...courses.map(c=>new Option(subject(c.name,lang),c.id)));
+  $('taskCourse').value=task?.course_id??'';$('taskNote').value=task?.note??'';
+  $('taskError').textContent='';$('taskEditor').showModal();
+}
+$('addTask').onclick=()=>openTask(null);
+$('cancelTask').onclick=()=>$('taskEditor').close();
+$('taskForm').onsubmit=async e=>{
+  e.preventDefault();$('saveTask').disabled=true;
+  try{
+    await api(taskEditing?'tasks/'+taskEditing:'tasks',taskEditing?'PUT':'POST',{
+      title:$('taskTitle').value,deadline:$('taskDeadline').value+':00+07:00',
+      course_id:$('taskCourse').value?Number($('taskCourse').value):null,note:$('taskNote').value
+    });
+    $('taskEditor').close();await refreshTasks();
+  }catch{$('taskError').textContent=t('failed');}finally{$('saveTask').disabled=false;}
+};
 $('kind').onchange=()=>{fields();if($('kind').value==='course')suggest();};
 $('course').onchange=suggest;$('add').onclick=()=>open(null);$('cancel').onclick=()=>{if(!reminderBusy)$('editor').close();};
 $('editor').addEventListener('cancel',event=>{if(reminderBusy)event.preventDefault();});
@@ -251,7 +295,7 @@ async function poll(){
   next();setTimeout(poll,5000);
 }
 paint();
-try{courses=await api('courses');coursesLoaded=true;timetable();setCourseBusy(false);await refresh();}catch{$('status').textContent=t('failed');}
+try{courses=await api('courses');coursesLoaded=true;timetable();setCourseBusy(false);await refresh();await refreshTasks();}catch{$('status').textContent=t('failed');}
 poll();
 if('serviceWorker' in navigator){
   try{await navigator.serviceWorker.register('/sw.js',{type:'module'});registration=await navigator.serviceWorker.ready;

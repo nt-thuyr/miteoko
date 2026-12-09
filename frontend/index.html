@@ -12,7 +12,14 @@
 <p id="courseStatus" role="status"></p><div id="courseList"></div>
 </section>
 <div class="install"><span class="install-mark" data-icon="phone"></span><div><strong data-t="install"></strong><p data-t="installSub"></p></div><button id="install" class="icon" data-icon="download" data-label="install"></button></div>
+<section class="panel"><div class="section-head"><h2 data-t="tasks"></h2><button id="addTask" class="icon primary" data-icon="plus" data-label="newTask"></button></div><div id="tasks"></div></section>
 <p id="status" role="status"></p></main>
+<dialog id="taskEditor" aria-labelledby="taskHeading"><form id="taskForm"><div class="section-head"><h2 id="taskHeading" data-t="newTask"></h2><button id="cancelTask" class="icon" type="button" data-icon="close" data-label="cancel"></button></div>
+<label><span data-t="taskTitle"></span><input id="taskTitle" required maxlength="200"></label>
+<label><span data-t="deadline"></span><input id="taskDeadline" type="datetime-local" required></label>
+<label><span data-t="optionalCourse"></span><select id="taskCourse"></select></label>
+<label><span data-t="note"></span><textarea id="taskNote" maxlength="4000"></textarea></label>
+<p id="taskError" role="alert"></p><button id="saveTask" class="save" data-t="saveTask"></button></form></dialog>
 <dialog id="courseEditor" aria-labelledby="courseTitle"><form id="courseForm" aria-labelledby="courseTitle">
 <div class="section-head"><h2 id="courseTitle"></h2><button id="closeCourse" type="button" class="icon" data-icon="close" data-label="close"></button></div>
 <label><span data-t="subject"></span><input id="courseName" type="text" required maxlength="120" autocomplete="off"></label>
@@ -29,7 +36,7 @@
 </dialog>
 <dialog id="editor" aria-labelledby="title"><form id="form"><div class="section-head"><h2 id="title"></h2><button type="button" class="icon" id="cancel" data-icon="close" data-label="cancel"></button></div>
 <label><span data-t="kind"></span><select id="kind"><option value="daily" data-t="daily"></option><option value="weekly" data-t="weekly"></option><option value="course" data-t="byCourse"></option></select></label>
-<fieldset id="week" hidden><legend data-t="days"></legend></fieldset><label id="subject" hidden><span data-t="subject"></span><select id="course"></select></label>
+<fieldset id="week" hidden><legend data-t="days"></legend></fieldset><label id="subject" hidden><span data-t="subject"></span><select id="course"></select><small id="courseTime"></small></label>
 <label><span data-t="time"></span><input id="time" type="time" required></label><p id="error" role="alert"></p><button class="save" data-t="save"></button></form></dialog>
 <dialog id="guide" aria-labelledby="guideTitle"><div class="section-head"><h2 id="guideTitle"></h2><button class="icon" id="closeGuide" data-icon="close" data-label="close"></button></div><div id="steps"></div></dialog>
 <script type="module" src="/app.js"></script></body></html>

@@ -53,3 +53,16 @@ CREATE TABLE IF NOT EXISTS user_badges (
 CREATE TABLE IF NOT EXISTS scheduler (
   id INTEGER PRIMARY KEY CHECK(id=1), last_minute INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS weekly_levels (
+  user_id INTEGER NOT NULL REFERENCES users,
+  week_start TEXT NOT NULL, total_exp INTEGER NOT NULL, level INTEGER NOT NULL,
+  PRIMARY KEY(user_id,week_start)
+);
+CREATE TRIGGER IF NOT EXISTS exp_level_history AFTER INSERT ON exp_events BEGIN
+  INSERT INTO weekly_levels(user_id,week_start,total_exp,level)
+  SELECT NEW.user_id,
+    date(NEW.earned_at,'+7 hours','-6 days','weekday 1'),
+    COALESCE(SUM(points),0),1+CAST(COALESCE(SUM(points),0)/100 AS INTEGER)
+  FROM exp_events WHERE user_id=NEW.user_id
+  ON CONFLICT(user_id,week_start) DO UPDATE SET total_exp=excluded.total_exp,level=excluded.level;
+END;

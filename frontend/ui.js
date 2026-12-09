@@ -1,4 +1,6 @@
 const copy={
+  tasks:['Nhiệm vụ và deadline','タスク・締切'],newTask:['Tạo nhiệm vụ','タスクを作成'],taskTitle:['Tên nhiệm vụ','タスク名'],deadline:['Hạn hoàn thành (UTC+7)','締切（UTC+7）'],optionalCourse:['Môn học (không bắt buộc)','科目（任意）'],note:['Ghi chú (không bắt buộc)','メモ（任意）'],none:['Không chọn','未選択'],saveTask:['Lưu nhiệm vụ','タスクを保存'],noTasks:['Chưa có nhiệm vụ.','タスクはありません。'],pending:['Chưa hoàn thành','未完了'],completed:['Đã hoàn thành','完了'],courseTime:['Giờ học','授業時間'],
+  checked:['Đã kiểm tra','確認済み'],checkNotification:['Xác nhận đã kiểm tra','確認した'],
   courseOverlap:['Giờ học trùng với môn khác trong cùng ngày. Chọn khung giờ khác rồi lưu lại.','同じ曜日の他の授業と時間が重なっています。時間を変更してください。'],
   courseStale:['Môn học đã được thay đổi ở tab khác. Tải lại trang để xem bản mới trước khi sửa hoặc xóa. Nội dung hiện nhập chưa được lưu.','別のタブで科目が変更されました。ページを再読み込みして最新版を確認してください。入力中の内容はまだ保存されていません。'],
 
