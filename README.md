@@ -15,6 +15,14 @@ Khi phát triển, dùng `npm run dev` thay cho `npm start` để server tự kh
 
 Mở [MiteOko](http://127.0.0.1:3000). Kiểm thử bằng `npm test`. SQLite tự tạo trong `data/`.
 
+## Thông báo hệ thống trên máy tính
+
+1. Mở MiteOko trên trình duyệt có hỗ trợ Web Push. Khi chạy local, dùng `http://127.0.0.1:3000`. Khi truy cập từ máy khác, dùng địa chỉ HTTPS của ứng dụng.
+2. Bấm biểu tượng chuông cạnh mục **Thông báo** và chọn **Cho phép**. Nếu trình duyệt hoặc hệ điều hành đang chặn thông báo, bật lại quyền tương ứng trong phần cài đặt.
+3. Tạo một lịch nhắc mới và giữ server chạy đến giờ nhắc. Bạn có thể chuyển sang tab khác để thử thông báo hệ thống.
+
+Server tự tạo và lưu khóa Web Push trong SQLite. Khi triển khai qua HTTPS, đặt `APP_ORIGIN` bằng origin của ứng dụng và `VAPID_SUBJECT` bằng địa chỉ liên hệ dạng `mailto:`.
+
 ## Dùng trên điện thoại
 
 Bản demo dùng chung một sinh viên. Để thử trên điện thoại, dùng một địa chỉ HTTPS riêng cho bản demo qua reverse proxy tới cổng 3000. Đặt `APP_ORIGIN` bằng origin HTTPS (không có dấu / cuối) và `VAPID_SUBJECT` bằng địa chỉ liên hệ dạng `mailto:` khi chạy server. Giữ server hoạt động và giữ file SQLite để bảo toàn khóa gửi thông báo.

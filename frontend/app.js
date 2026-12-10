@@ -3,7 +3,10 @@ import {subject,notificationText} from './notification-text.js';
 const $=id=>document.getElementById(id);
 let tasks=[],taskEditing=null,progress=null;
 let courseDeleting=null,courseEditing=null,courseVersion=null,coursesLoaded=false,courseBusy=false,reminderBusy=false;
-let courses=[],rows=[],items=[],editing=null,promptInstall,device,registration,inboxOk=true,loaded=false;
+let courses=[],rows=[],items=[],editing=null,promptInstall,device,inboxOk=true,loaded=false;
+const pushRegistration='serviceWorker' in navigator
+  ? navigator.serviceWorker.register('/sw.js',{type:'module'}).then(()=>navigator.serviceWorker.ready).catch(()=>null)
+  : null;
 let installed=matchMedia('(display-mode: standalone)').matches || navigator.standalone;
 const api=async(path,method='GET',body)=>{
   const controller=new AbortController();
@@ -211,10 +214,22 @@ function deadlineAlerts(){
     const more=element('a',t('moreAlerts')+' ('+(alerts.length-3)+')');more.href='#missions';root.append(more);
   }
 }
-function celebrate(level){
+function celebrate(level,reward=''){
   if(!level)return;
   $('newLevel').textContent=t('level')+' '+level;
+  $('levelReward').textContent=reward;
   if(!$('levelUpDialog').open)$('levelUpDialog').showModal();
+}
+const checkReward=$('checkReward');
+let checkRewardTimer;
+function showCheckReward(points){
+  clearTimeout(checkRewardTimer);
+  checkReward.firstElementChild.textContent='+'+points+' EXP';
+  checkReward.lastElementChild.textContent=t('checked');
+  checkRewardTimer=setTimeout(()=>{
+    checkReward.firstElementChild.textContent='';
+    checkReward.lastElementChild.textContent='';
+  },4500);
 }
 $('continuePlay').onclick=()=>$('levelUpDialog').close();
 const alertDialog=$('reminderAlert');
@@ -262,7 +277,10 @@ async function confirmReminder(id){
   localStorage.removeItem(snoozeKey(id));
   next();
   if(activeReminder===id)closeReminder();
-  inbox();celebrate(saved.level_up);await refreshExp();
+  inbox();
+  if(saved.level_up)celebrate(saved.level_up,saved.exp_delta>0?'+'+saved.exp_delta+' EXP':'');
+  else if(saved.exp_delta>0)showCheckReward(saved.exp_delta);
+  await refreshExp();
 }
 $('alertCheck').onclick=async()=>{
   $('alertCheck').disabled=$('alertLater').disabled=true;
@@ -285,7 +303,7 @@ function inbox(){
   }
   if(!inboxOk)return;
   for(const item of items){
-    const line=element('div'),info=element('div');line.className='row';
+    const line=element('div'),info=element('div');line.className=item.checked_at?'row':'row unread';
     info.append(element('strong',notificationText(item.message,lang)),element('small',formatDeadline(item.due_minute*60000)));
     const button=element('button',t(item.checked_at?'checked':'checkNotification'));
     button.type='button';button.disabled=Boolean(item.checked_at);
@@ -301,7 +319,7 @@ const systemTheme=matchMedia('(prefers-color-scheme: dark)');
 function updateTheme(){
   const dark=(localStorage.getItem('miteoko-theme')??(systemTheme.matches?'dark':'light'))==='dark';
   document.documentElement.dataset.theme=dark?'dark':'light';
-  document.querySelector('meta[name="theme-color"]').content=dark?'#162521':'#f8f6ef';
+  document.querySelector('meta[name="theme-color"]').content=dark?'#101524':'#f8f6ef';
   icon($('theme'),dark?'sun':'moon',t('dark'));
   $('theme').setAttribute('aria-pressed',String(dark));
 }
@@ -595,14 +613,18 @@ async function syncDevice(subscription){await api('push/devices','POST',{subscri
 $('lang').onchange=async()=>{setLanguage($('lang').value);$('status').textContent='';paint();if(device)try{await syncDevice(device);}catch{$('status').textContent=t('pushFailed');}};
 $('notify').onclick=async()=>{
   if(device){$('status').textContent=t('enabled');return;}
-  if(!registration||!('PushManager' in window)||!('Notification' in window)){guide('enable',['installGuide','android','pushHelp']);return;}
+  if(!pushRegistration||!('PushManager' in window)||!('Notification' in window)){guide('enable',['installGuide','android','pushHelp']);return;}
+  $('notify').disabled=true;
   try{
     if(await Notification.requestPermission()!=='granted'){$('status').textContent=t('denied');return;}
+    const registration=await pushRegistration;
+    if(!registration){$('status').textContent=t('pushFailed');return;}
     const {key}=await api('push/key');
     const applicationServerKey=Uint8Array.from(atob(key.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
     await syncDevice(await registration.pushManager.getSubscription()??await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey}));
     $('status').textContent=t('enabled');
   }catch{$('status').textContent=t('pushFailed');}
+  finally{$('notify').disabled=false;}
 };
 async function poll(){
   try{const data=await api('notifications');const changed=!inboxOk||JSON.stringify(data)!==JSON.stringify(items);inboxOk=true;items=data;if(changed)inbox();updateReminderAlert();}
@@ -614,8 +636,8 @@ paint();
 showView();
 try{courses=await api('courses');coursesLoaded=true;timetable();setCourseBusy(false);quickFields();await refresh();await refreshTasks();}catch{$('status').textContent=t('failed');}
 poll();
-if('serviceWorker' in navigator){
-  try{await navigator.serviceWorker.register('/sw.js',{type:'module'});registration=await navigator.serviceWorker.ready;
-    const existing=await registration.pushManager?.getSubscription();if(existing)await syncDevice(existing);
+if(pushRegistration){
+  try{const registration=await pushRegistration;
+    const existing=await registration?.pushManager?.getSubscription();if(existing)await syncDevice(existing);
   }catch{$('status').textContent=t('pushFailed');}
 }

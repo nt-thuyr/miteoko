@@ -69,7 +69,8 @@
 <p id="alertMessage"></p><p id="alertError" role="status"></p>
 <button id="alertCheck" class="save" data-t="checkNotification"></button><button id="alertLater" class="secondary" data-t="alertLater"></button>
 </dialog>
-<dialog id="levelUpDialog" aria-labelledby="levelUpTitle"><div class="burst" aria-hidden="true">✦</div><h2 id="levelUpTitle" data-t="levelUp"></h2><p id="newLevel"></p><button id="continuePlay" class="save" data-t="continuePlay" autofocus></button></dialog>
+<div id="checkReward" class="check-reward" role="status" aria-atomic="true"><strong></strong><span></span></div>
+<dialog id="levelUpDialog" aria-labelledby="levelUpTitle" aria-describedby="levelReward"><div class="burst" aria-hidden="true">✦</div><h2 id="levelUpTitle" data-t="levelUp"></h2><p id="newLevel"></p><p id="levelReward"></p><button id="continuePlay" class="save" data-t="continuePlay" autofocus></button></dialog>
 <dialog id="guide" aria-labelledby="guideTitle"><div class="section-head"><h2 id="guideTitle"></h2><button class="icon" id="closeGuide" data-icon="close" data-label="close"></button></div><div id="steps"></div></dialog>
 <dialog id="actionDialog" aria-labelledby="actionTitle" aria-describedby="actionMessage">
 <form method="dialog"><h2 id="actionTitle"></h2><p id="actionMessage"></p>
