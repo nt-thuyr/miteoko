@@ -1,23 +1,26 @@
+import {database} from './database.js';
 import {demoUser} from './store.js';
 
-export function recordWeek(db, now = new Date()) {
+export async function recordWeek(db, now = new Date()) {
+  db=database(db);
   const local = new Date(now.getTime() + 420 * 60000);
   local.setUTCDate(local.getUTCDate() - (local.getUTCDay() + 6) % 7);
   const week = local.toISOString().slice(0, 10);
-  db.prepare(`INSERT INTO weekly_levels(user_id,week_start,total_exp,level)
+  await db.prepare(`INSERT INTO weekly_levels(user_id,week_start,total_exp,level)
     SELECT u.id,?,COALESCE(SUM(e.points),0),1+CAST(COALESCE(SUM(e.points),0)/100 AS INTEGER)
     FROM users u LEFT JOIN exp_events e ON e.user_id=u.id GROUP BY u.id
     ON CONFLICT(user_id,week_start) DO UPDATE SET total_exp=excluded.total_exp,level=excluded.level`).run(week);
   return week;
 }
 
-export function growth(db,now=new Date()) {
-  const current_week=recordWeek(db,now);
+export async function growth(db,now=new Date()) {
+  db=database(db);
+  const current_week=await recordWeek(db,now);
   const today=new Date(now.getTime()+420*60000).toISOString().slice(0,10);
   const firstDay=new Date(Date.parse(current_week)-77*86400000).toISOString().slice(0,10);
-  const { total_exp } = db.prepare('SELECT COALESCE(SUM(points),0) AS total_exp FROM exp_events WHERE user_id=?').get(demoUser);
-  const weekly_levels=db.prepare('SELECT week_start,total_exp,level FROM weekly_levels WHERE user_id=? ORDER BY week_start').all(demoUser);
-  const daily=db.prepare(`SELECT date(earned_at,'+7 hours') AS date,date(earned_at,'+7 hours','-6 days','weekday 1') AS week_start,
+  const { total_exp } = await db.prepare('SELECT COALESCE(SUM(points),0) AS total_exp FROM exp_events WHERE user_id=?').get(demoUser);
+  const weekly_levels=await db.prepare('SELECT week_start,total_exp,level FROM weekly_levels WHERE user_id=? ORDER BY week_start').all(demoUser);
+  const daily=await db.prepare(`SELECT date(earned_at,'+7 hours') AS date,date(earned_at,'+7 hours','-6 days','weekday 1') AS week_start,
     (CAST(strftime('%w',earned_at,'+7 hours') AS INTEGER)+6)%7 AS day,
     SUM(points) AS points,COUNT(task_id) AS tasks,COUNT(notification_id) AS checks
     FROM exp_events WHERE user_id=? GROUP BY week_start,day`).all(demoUser);

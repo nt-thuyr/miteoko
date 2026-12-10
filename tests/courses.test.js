@@ -18,7 +18,7 @@ test('Course HTTP CRUD, validation, ownership and dependent data',async t=>{
   for(const body of [null,[],42])assert.equal((await api('courses','POST',body)).status,400);
   const created=await api('courses','POST',valid);assert.equal(created.status,201);const {id}=await created.json();
   assert.equal((await (await api('courses/'+id)).json()).name,'Toán');
-  const reminder=saveReminder(db,null,{kind:'course',time:'08:30',course_id:id});
+  const reminder=await saveReminder(db,null,{kind:'course',time:'08:30',course_id:id});
   db.prepare("INSERT INTO tasks(user_id,title,deadline,course_id) VALUES (1,'Bài tập','2026-12-10',?)").run(id);
   assert.equal((await api('courses/'+id,'PUT',{...valid,weekday:1,version:1})).status,200);
   assert.equal(db.prepare('SELECT weekday FROM courses WHERE id=?').get(id).weekday,1);
@@ -36,30 +36,30 @@ test('Course HTTP CRUD, validation, ownership and dependent data',async t=>{
   const bad=await request(server,'/api/reminders','POST',undefined,'{');assert.equal(bad.status,400);
 });
 
-test('Course weekday edits change reminder dispatch day',()=>{
+test('Course weekday edits change reminder dispatch day',async ()=>{
   const db=openStore(':memory:');
   try{
     const monday=Date.parse('2026-12-07T06:30:00+07:00')/60000;
     db.prepare('UPDATE scheduler SET last_minute=?').run(monday-1);
-    saveReminder(db,null,{kind:'course',time:'06:30',course_id:1},monday-1);
-    saveCourse(db,1,{name:'Updated',weekday:2,starts:'07:00',ends:'08:00',version:1},monday);
-    dispatchDue(db,monday);assert.equal(db.prepare('SELECT COUNT(*) n FROM notifications').get().n,0);
-    dispatchDue(db,monday+1440);assert.match(db.prepare('SELECT message FROM notifications').get().message,/Updated/);
+    await saveReminder(db,null,{kind:'course',time:'06:30',course_id:1},monday-1);
+    await saveCourse(db,1,{name:'Updated',weekday:2,starts:'07:00',ends:'08:00',version:1},monday);
+    await dispatchDue(db,monday);assert.equal(db.prepare('SELECT COUNT(*) n FROM notifications').get().n,0);
+    await dispatchDue(db,monday+1440);assert.match(db.prepare('SELECT message FROM notifications').get().message,/Updated/);
   }finally{db.close();}
 });
 
 
-test('Changing weekday does not backfill notifications before the edit',()=>{
+test('Changing weekday does not backfill notifications before the edit',async ()=>{
   const db=openStore(':memory:');
   try{
     const monday=Date.parse('2026-12-07T06:30:00+07:00')/60000;
     db.prepare('UPDATE scheduler SET last_minute=?').run(monday-1);
-    const id=saveReminder(db,null,{kind:'course',time:'06:30',course_id:2},monday-1);
-    saveCourse(db,2,{name:'Moved',weekday:1,starts:'10:00',ends:'11:00',version:1},monday+60);
-    dispatchDue(db,monday+60);
+    const id=await saveReminder(db,null,{kind:'course',time:'06:30',course_id:2},monday-1);
+    await saveCourse(db,2,{name:'Moved',weekday:1,starts:'10:00',ends:'11:00',version:1},monday+60);
+    await dispatchDue(db,monday+60);
     assert.equal(db.prepare('SELECT COUNT(*) n FROM notifications').get().n,0);
     assert.equal(db.prepare('SELECT effective_minute FROM reminders WHERE id=?').get(id).effective_minute,monday+60);
-    dispatchDue(db,monday+7*1440);
+    await dispatchDue(db,monday+7*1440);
     assert.equal(db.prepare('SELECT COUNT(*) n FROM notifications').get().n,1);
   }finally{db.close();}
 });
@@ -78,26 +78,26 @@ test('Boundary times, long names, unsafe IDs and oversized bodies',async t=>{
 });
 
 
-test('Existing database migration preserves links and never reuses deleted course IDs',()=>{
+test('Existing database migration preserves links and never reuses deleted course IDs',async ()=>{
   const dir=mkdtempSync(join(tmpdir(),'miteoko-migration-'));const path=join(dir,'test.sqlite');
   let db=new DatabaseSync(path);
   try{
     const schema=readFileSync(new URL('../backend/schema.sql',import.meta.url),'utf8').replace('CREATE TABLE IF NOT EXISTS courses (\n  id INTEGER PRIMARY KEY AUTOINCREMENT,','CREATE TABLE IF NOT EXISTS courses (\n  id INTEGER PRIMARY KEY,');
     db.exec(schema);
     db.exec("INSERT INTO users VALUES (1,'Student'); INSERT INTO courses(id,user_id,name,weekday,starts,ends) VALUES (8,1,'Existing',1,'08:00','09:00')");
-    saveReminder(db,null,{kind:'course',time:'07:30',course_id:8});
+    await saveReminder(db,null,{kind:'course',time:'07:30',course_id:8});
     db.exec("INSERT INTO tasks(user_id,title,deadline,course_id) VALUES (1,'Task','2026-12-10',8)");
     db.close();db=openStore(path);
     assert.equal(db.prepare('SELECT course_id FROM reminders').get().course_id,8);
     assert.equal(db.prepare('SELECT course_id FROM tasks').get().course_id,8);
     assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(),[]);
     const body={name:'Temporary',weekday:0,starts:'00:00',ends:'01:00'};
-    const old=saveCourse(db,null,body);
+    const old=await saveCourse(db,null,body);
     db.prepare('DELETE FROM courses WHERE id=?').run(old);
     db.close();db=openStore(path);
-    const next=saveCourse(db,null,body);
+    const next=await saveCourse(db,null,body);
     assert.ok(next>old);
-    assert.equal(saveCourse(db,old,body),null);
+    assert.equal(await saveCourse(db,old,body),null);
   }finally{db.close();rmSync(dir,{recursive:true,force:true});}
 });
 
@@ -123,7 +123,7 @@ test('Overlap rules reject intersecting intervals but allow adjacency, other day
 test('Stale updates and deletes cannot overwrite or remove newer data',async t=>{
   const db=openStore(':memory:');t.after(()=>db.close());const server=makeServer(db);
   const path='/api/courses/1';const body={name:'Changed',weekday:1,starts:'07:00',ends:'08:30',version:1};
-  const reminder=saveReminder(db,null,{kind:'course',time:'06:30',course_id:1});
+  const reminder=await saveReminder(db,null,{kind:'course',time:'06:30',course_id:1});
   const first=await request(server,path,'PUT',body);
   assert.equal(first.status,200);assert.equal((await first.json()).version,2);
   for(const method of ['PUT','DELETE']){

@@ -1,0 +1,19 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "outputDirectory": "frontend",
+  "regions": ["hnd1"],
+  "rewrites": [
+    { "source": "/api/:path*", "destination": "/api/miteoko?__miteoko_route=:path" }
+  ],
+  "functions": {
+    "api/miteoko.js": { "includeFiles": "backend/schema.sql", "maxDuration": 120 },
+    "api/send-reminders.js": {
+      "includeFiles": "backend/schema.sql",
+      "maxDuration": 120,
+      "experimentalTriggers": [{ "type": "schedule/v1beta" }]
+    }
+  },
+  "schedules": {
+    "send-reminders": { "schedule": "*/15 * * * *", "function": "api/send-reminders" }
+  }
+}

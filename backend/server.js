@@ -1,3 +1,4 @@
+import {database} from './database.js';
 import { createServer } from 'node:http';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -21,19 +22,22 @@ import {checkNotification} from './notification-check.js';
 import {growth,recordWeek} from './levels.js';
 
 function rewardResult(db,action){
-  const total=db.prepare('SELECT COALESCE(SUM(points),0) AS points FROM exp_events WHERE user_id=?');
-  db.exec('BEGIN IMMEDIATE');
-  try{
-    const before=total.get(demoUser).points;
-    const result=action();
-    const after=total.get(demoUser).points;
-    db.exec('COMMIT');
+  return db.transaction(async db => {
+    const total=db.prepare('SELECT COALESCE(SUM(points),0) AS points FROM exp_events WHERE user_id=?');
+    const before=(await total.get(demoUser)).points;
+    const result=await action(db);
+    const after=(await total.get(demoUser)).points;
     const level=1+Math.floor(after/100);
     return result && {...result,exp_delta:after-before,level_up:level>1+Math.floor(before/100)?level:null};
-  }catch(error){db.exec('ROLLBACK');throw error;}
+  });
 }
 
 export function makeServer(db) {
+  return createServer(createRequestHandler(db));
+}
+
+export function createRequestHandler(db) {
+  db=database(db);
   const assets = new Map(Object.entries({
     '/':['index.html','text/html'], '/app.js':['app.js','text/javascript'], '/style.css':['style.css','text/css']
   }));
@@ -45,47 +49,48 @@ export function makeServer(db) {
     const file='fonts/ChakraPetch-'+weight+'.ttf';
     assets.set('/'+file,[file,'font/ttf']);
   }
-  return createServer(async (req,res)=>{
+  return async (req,res)=>{
     const url = new URL(req.url,'http://localhost');
     const send = (status, data) => {
       res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});
       res.end(JSON.stringify(data));
     };
     try {
+      const protocol = process.env.VERCEL === '1' ? 'https:' : 'http:';
       if (!['GET','HEAD'].includes(req.method) && req.headers.origin &&
-          req.headers.origin !== (process.env.APP_ORIGIN || 'http://'+req.headers.host)) return send(403,{error:'Nguồn yêu cầu không hợp lệ.'});
+          req.headers.origin !== (process.env.APP_ORIGIN || `${protocol}//${req.headers.host}`)) return send(403,{error:'Nguồn yêu cầu không hợp lệ.'});
       if (req.method==='GET' && assets.has(url.pathname)) {
         const [file,type]=assets.get(url.pathname);
         res.writeHead(200,{'Content-Type':type+'; charset=utf-8'});
         return res.end(readFileSync(new URL('../frontend/'+file,import.meta.url)));
       }
-      if (req.method==='GET' && url.pathname==='/api/push/key') return send(200,{key:pushKey(db).public_key});
+      if (req.method==='GET' && url.pathname==='/api/push/key') return send(200,{key:(await pushKey(db)).public_key});
       if (req.method==='POST' && url.pathname==='/api/push/devices') {
         if(!req.headers['content-type']?.startsWith('application/json')) return send(415,{error:'JSON required'});
         let raw='';
         for await(const chunk of req){raw+=chunk;if(raw.length>8192)return send(413,{error:'Too large'});}
         let data;
         try{data=JSON.parse(raw);}catch{throw new InputError('Invalid JSON');}
-        registerDevice(db,data);
+        await registerDevice(db,data);
         return send(200,{ok:true});
       }
       if (req.method==='GET' && url.pathname==='/api/courses')
-        return send(200,db.prepare('SELECT id,name,weekday,starts,ends,version FROM courses WHERE user_id=? ORDER BY (weekday+6)%7,starts,id').all(demoUser));
+        return send(200,await db.prepare('SELECT id,name,weekday,starts,ends,version FROM courses WHERE user_id=? ORDER BY (weekday+6)%7,starts,id').all(demoUser));
       if (req.method==='DELETE' && url.pathname==='/api/notifications/checked') {
-        const result=db.prepare('UPDATE notifications SET archived_at=? WHERE user_id=? AND checked_at IS NOT NULL AND archived_at IS NULL').run(new Date().toISOString(),demoUser);
+        const result=await db.prepare('UPDATE notifications SET archived_at=? WHERE user_id=? AND checked_at IS NOT NULL AND archived_at IS NULL').run(new Date().toISOString(),demoUser);
         return send(200,{archived:result.changes});
       }
       if (req.method==='GET' && url.pathname==='/api/notifications')
-        return send(200,db.prepare('SELECT id,message,due_minute,checked_at FROM notifications WHERE user_id=? AND archived_at IS NULL ORDER BY due_minute DESC,id DESC LIMIT 50').all(demoUser));
-      if (req.method==='GET' && url.pathname==='/api/levels') return send(200,growth(db));
+        return send(200,await db.prepare('SELECT id,message,due_minute,checked_at FROM notifications WHERE user_id=? AND archived_at IS NULL ORDER BY due_minute DESC,id DESC LIMIT 50').all(demoUser));
+      if (req.method==='GET' && url.pathname==='/api/levels') return send(200,await growth(db));
       const checked = /^\/api\/notifications\/(\d+)\/check$/.exec(url.pathname);
       if (checked && req.method==='POST') {
-        const result=rewardResult(db,()=>checkNotification(db,Number(checked[1])));
+        const result=await rewardResult(db,db=>checkNotification(db,Number(checked[1])));
         return send(result?200:404,result??{error:'Không tìm thấy thông báo.'});
       }
       if(req.method==='DELETE' && url.pathname==='/api/tasks/completed'){
-        const cleared=db.prepare("UPDATE tasks SET archived_at=? WHERE user_id=? AND archived_at IS NULL AND completed_at IS NOT NULL")
-          .run(new Date().toISOString(),demoUser).changes;
+        const cleared=(await db.prepare("UPDATE tasks SET archived_at=? WHERE user_id=? AND archived_at IS NULL AND completed_at IS NOT NULL")
+          .run(new Date().toISOString(),demoUser)).changes;
         return send(200,{cleared});
       }
       const taskMatch=/^\/api\/tasks(?:\/(\d+))?$/.exec(url.pathname);
@@ -93,24 +98,24 @@ export function makeServer(db) {
         const id=taskMatch[1]?Number(taskMatch[1]):null;
         if(req.method==='PATCH' && id!==null){
           const {status}=await readBody(req)??{};
-          const result=rewardResult(db,()=>setTaskStatus(db,id,status));
+          const result=await rewardResult(db,db=>setTaskStatus(db,id,status));
           return send(result?200:404,result??{error:'Không tìm thấy nhiệm vụ.'});
         }
         if(req.method==='DELETE' && id!==null){
-          const removed=db.prepare('UPDATE tasks SET archived_at=? WHERE id=? AND user_id=? AND archived_at IS NULL')
-            .run(new Date().toISOString(),id,demoUser).changes;
+          const removed=(await db.prepare('UPDATE tasks SET archived_at=? WHERE id=? AND user_id=? AND archived_at IS NULL')
+            .run(new Date().toISOString(),id,demoUser)).changes;
           return send(removed?200:404,removed?{id}:{error:'Không tìm thấy nhiệm vụ.'});
         }
         if(req.method==='GET') {
           const select="SELECT id,title,NULLIF(deadline,'') AS deadline,course_id,note,completed_at FROM tasks WHERE user_id=? AND archived_at IS NULL";
-          const result=id===null?db.prepare(select+' ORDER BY deadline IS NULL,deadline,id').all(demoUser):db.prepare(select+' AND id=?').get(demoUser,id);
+          const result=id===null?await db.prepare(select+' ORDER BY deadline IS NULL,deadline,id').all(demoUser):await db.prepare(select+' AND id=?').get(demoUser,id);
           return send(result?200:404,result??{error:'Không tìm thấy nhiệm vụ.'});
         }
         if((req.method==='POST'&&id===null)||(req.method==='PUT'&&id!==null)) {
           let raw='';req.setEncoding('utf8');
           for await(const chunk of req){raw+=chunk;if(raw.length>16384)return send(413,{error:'Dữ liệu quá dài.'});}
           let body;try{body=JSON.parse(raw);}catch{throw new InputError('JSON không hợp lệ.');}
-          const saved=saveTask(db,id,body);
+          const saved=await saveTask(db,id,body);
           return send(saved===null?404:id===null?201:200,saved===null?{error:'Không tìm thấy nhiệm vụ.'}:{id:saved});
         }
       }
@@ -119,20 +124,21 @@ export function makeServer(db) {
         const id = courseMatch[1] ? Number(courseMatch[1]) : null;
         if (id !== null && (!Number.isSafeInteger(id) || id < 1)) throw new InputError('ID không hợp lệ.');
         if (req.method==='GET' && id!==null) {
-          const row=db.prepare('SELECT id,name,weekday,starts,ends,version FROM courses WHERE user_id=? AND id=?').get(demoUser,id);
+          const row=await db.prepare('SELECT id,name,weekday,starts,ends,version FROM courses WHERE user_id=? AND id=?').get(demoUser,id);
           return send(row?200:404,row??{error:'Không tìm thấy môn học.'});
         }
         if (req.method==='DELETE' && id!==null)
-          return deleteCourse(db,id,(await readBody(req))?.version) ? send(200,{id}) : send(404,{error:'Không tìm thấy môn học.'});
+          return await deleteCourse(db,id,(await readBody(req))?.version) ? send(200,{id}) : send(404,{error:'Không tìm thấy môn học.'});
         if ((req.method==='POST' && id===null) || (req.method==='PUT' && id!==null)) {
-          const saved=saveCourse(db,id,await readBody(req));
-          return saved===null ? send(404,{error:'Không tìm thấy môn học.'}) : send(id===null?201:200,{id:saved,version:db.prepare('SELECT version FROM courses WHERE id=?').get(saved).version});
+          const body=await readBody(req);
+          const saved=await saveCourse(db,id,body);
+          return saved===null ? send(404,{error:'Không tìm thấy môn học.'}) : send(id===null?201:200,{id:saved,version:id===null?1:body.version+1});
         }
       }
       const timetable=/^\/api\/timetable-reminders(?:\/([a-z0-9-]+))?$/.exec(url.pathname);
       if(timetable && (req.method==='PUT' || (req.method==='POST'&&!timetable[1]))){
         const creating=req.method==='POST';
-        const group=saveTimetableReminders(db,await readBody(req),undefined,creating?null:(timetable[1]??'legacy'));
+        const group=await saveTimetableReminders(db,await readBody(req),undefined,creating?null:(timetable[1]??'legacy'));
         return send(creating?201:200,{ok:true,group_id:group});
       }
       const match = /^\/api\/reminders(?:\/(\d+))?$/.exec(url.pathname);
@@ -140,15 +146,15 @@ export function makeServer(db) {
         const id = match[1] ? Number(match[1]) : null;
         if (id !== null && (!Number.isSafeInteger(id) || id < 1)) throw new InputError('ID không hợp lệ.');
         if (req.method==='GET' && id===null) {
-          const rows=db.prepare('SELECT id,kind,time,days,course_id,minutes_before,group_id FROM reminders WHERE user_id=? ORDER BY time,id').all(demoUser);
+          const rows=await db.prepare('SELECT id,kind,time,days,course_id,minutes_before,group_id FROM reminders WHERE user_id=? ORDER BY time,id').all(demoUser);
           return send(200,rows.map(({minutes_before,group_id,...row})=>({...row,...(minutes_before===null?{}:{minutes_before,group_id}),days:[0,1,2,3,4,5,6].filter(d=>row.days & (1<<d))})));
         }
         if (req.method==='DELETE' && id!==null &&
-            db.prepare('DELETE FROM reminders WHERE user_id=? AND id=?').run(demoUser,id).changes)
+            (await db.prepare('DELETE FROM reminders WHERE user_id=? AND id=?').run(demoUser,id)).changes)
           return send(200,{id});
         if ((req.method==='POST' && id===null) || (req.method==='PUT' && id!==null)) {
           const body=await readBody(req);
-          const saved=saveReminder(db,id,body);
+          const saved=await saveReminder(db,id,body);
           if(saved!==null) return send(id===null?201:200,{id:saved});
         }
       }
@@ -157,24 +163,25 @@ export function makeServer(db) {
       if (!(error instanceof InputError)) console.error(error);
       send(error instanceof InputError?(error.status??400):500,{error:error instanceof InputError?error.message:'Lỗi máy chủ.',...(error.code?{code:error.code}:{})});
     }
-  });
+  };
 }
 
-if (process.argv[1] && resolve(process.argv[1])===fileURLToPath(import.meta.url)) {
+async function startLocal() {
   const path=process.env.DB_PATH ?? fileURLToPath(new URL('../data/app.sqlite',import.meta.url));
   mkdirSync(dirname(path),{recursive:true});
   const db=openStore(path);
-  dispatchDue(db);
-  recordWeek(db);
+  await dispatchDue(db);
+  await recordWeek(db);
   let sending=false;
   const timer=setInterval(async()=>{
+    if(sending)return;
+    sending=true;
     try {
-      dispatchDue(db);
-  recordWeek(db);
-      if(sending)return;
-      sending=true;
-      try{await deliverPush(db);}finally{sending=false;}
+      await dispatchDue(db);
+      await recordWeek(db);
+      await deliverPush(db);
     } catch(error){console.error(error);}
+    finally{sending=false;}
   },5000);
   const server=makeServer(db);
   const port=Number(process.env.PORT ?? 3000);
@@ -182,4 +189,11 @@ if (process.argv[1] && resolve(process.argv[1])===fileURLToPath(import.meta.url)
   const stop=()=>{clearInterval(timer);server.close(()=>db.close());};
   process.once('SIGINT',stop);
   process.once('SIGTERM',stop);
+}
+
+if (process.argv[1] && resolve(process.argv[1])===fileURLToPath(import.meta.url)) {
+  startLocal().catch(error => {
+    console.error(error);
+    process.exitCode=1;
+  });
 }

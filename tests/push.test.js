@@ -7,14 +7,14 @@ import { notificationText } from '../frontend/notification-text.js';
 
 test('Mỗi thiết bị nhận đúng lịch mới, đúng ngôn ngữ, không gửi lại khi thành công',async t=>{
   const db=openStore(':memory:');t.after(()=>db.close());
-  const first=pushKey(db);assert.deepEqual(pushKey(db),first);
+  const first=await pushKey(db);assert.deepEqual(await pushKey(db),first);
   const subscription={endpoint:'https://web.push.apple.com/test',keys:{p256dh:webpush.generateVAPIDKeys().publicKey,auth:Buffer.alloc(16).toString('base64url')}};
   const insert=db.prepare('INSERT INTO notifications(user_id,reminder_key,due_minute,message) VALUES (1,?,?,?)');
   const message='Đến giờ kiểm tra Teams/Slack cho môn Mạng máy tính.';
   insert.run(1,currentMinute(),message);
-  registerDevice(db,{subscription,lang:'vi'});
+  await registerDevice(db,{subscription,lang:'vi'});
   insert.run(2,currentMinute(),message);
-  registerDevice(db,{subscription,lang:'ja'});
+  await registerDevice(db,{subscription,lang:'ja'});
   const sent=[];
   const send=async(sub,payload,options)=>{
     assert.deepEqual(sub,subscription);
@@ -31,5 +31,5 @@ test('Mỗi thiết bị nhận đúng lịch mới, đúng ngôn ngữ, không 
   insert.run(3,currentMinute(),message);
   await deliverPush(db,async()=>{throw Object.assign(new Error(),{statusCode:410});});
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM push_devices').get().n,0);
-  assert.throws(()=>registerDevice(db,{subscription:{...subscription,endpoint:'http://127.0.0.1'}}));
+  await assert.rejects(()=>registerDevice(db,{subscription:{...subscription,endpoint:'http://127.0.0.1'}}));
 });

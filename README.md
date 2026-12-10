@@ -15,6 +15,14 @@ Khi phát triển, dùng `npm run dev` thay cho `npm start` để server tự kh
 
 Mở [MiteOko](http://127.0.0.1:3000). Kiểm thử bằng `npm test`. SQLite tự tạo trong `data/`.
 
+## Triển khai trên Vercel
+
+Kết nối project Vercel với một cơ sở dữ liệu Turso. Integration Turso cung cấp `TURSO_DATABASE_URL` và `TURSO_AUTH_TOKEN` cho môi trường Production. Có thể đặt `VAPID_SUBJECT` theo dạng `mailto:` để dùng địa chỉ liên hệ riêng khi gửi Web Push. Mặc định Web Push dùng URL production, còn kiểm tra origin dùng tên miền HTTPS của request.
+
+Chạy `vercel deploy --prod` từ thư mục này. API tự tạo schema và dữ liệu mẫu ở cơ sở dữ liệu mới. Đây là một bản demo dùng chung, nên bản deploy khởi tạo dữ liệu mẫu riêng và không tải các file SQLite trên máy lên Vercel.
+
+Cloudflare Worker trong `cloudflare/reminders/` có thể gọi `/api/reminder-tick` mỗi phút. Đặt cùng một `REMINDER_TICK_SECRET` trên Vercel Production và Cloudflare Workers. Job Vercel mỗi 15 phút vẫn chạy dự phòng. Hệ điều hành và dịch vụ đẩy có thể làm thông báo đến trễ. Bản chạy local kiểm tra mỗi 5 giây.
+
 ## Thông báo hệ thống trên máy tính
 
 1. Mở MiteOko trên trình duyệt có hỗ trợ Web Push. Khi chạy local, dùng `http://127.0.0.1:3000`. Khi truy cập từ máy khác, dùng địa chỉ HTTPS của ứng dụng.

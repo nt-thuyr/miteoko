@@ -12,6 +12,8 @@
     "dev": "node --watch backend/server.js"
   },
   "dependencies": {
+    "@libsql/client": "^0.18.0",
+    "@vercel/schedules": "^0.0.4",
     "web-push": "^3.6.7"
   }
 }

@@ -1,8 +1,10 @@
+import {database} from './database.js';
 import {demoUser} from './store.js';
 
-export function checkNotification(db, id, now = new Date()) {
+export async function checkNotification(db, id, now = new Date()) {
+  db=database(db);
   // Consumers of exp_events (#13) can use checked_at as the eligibility signal.
-  db.prepare('UPDATE notifications SET checked_at=? WHERE id=? AND user_id=? AND checked_at IS NULL').run(now.toISOString(), id, demoUser);
-  return db.prepare('SELECT id,checked_at FROM notifications WHERE id=? AND user_id=?').get(id, demoUser) ?? null;
+  await db.prepare('UPDATE notifications SET checked_at=? WHERE id=? AND user_id=? AND checked_at IS NULL').run(now.toISOString(), id, demoUser);
+  return (await db.prepare('SELECT id,checked_at FROM notifications WHERE id=? AND user_id=?').get(id, demoUser)) ?? null;
 }
 

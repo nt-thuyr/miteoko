@@ -1,17 +1,20 @@
+import {database} from './database.js';
 import webpush from 'web-push';
 import { InputError, demoUser, currentMinute } from './store.js';
 
-export function pushKey(db) {
-  let keys=db.prepare('SELECT public_key,private_key FROM push_identity WHERE id=1').get();
+export async function pushKey(db) {
+  db=database(db);
+  let keys=await db.prepare('SELECT public_key,private_key FROM push_identity WHERE id=1').get();
   if (!keys) {
     const pair=webpush.generateVAPIDKeys();
-    db.prepare('INSERT OR IGNORE INTO push_identity VALUES (1,?,?)').run(pair.publicKey,pair.privateKey);
-    keys=db.prepare('SELECT public_key,private_key FROM push_identity WHERE id=1').get();
+    await db.prepare('INSERT OR IGNORE INTO push_identity VALUES (1,?,?)').run(pair.publicKey,pair.privateKey);
+    keys=await db.prepare('SELECT public_key,private_key FROM push_identity WHERE id=1').get();
   }
   return keys;
 }
 
-export function registerDevice(db, body) {
+export async function registerDevice(db, body) {
+  db=database(db);
   const {endpoint,keys}=body?.subscription ?? {};
   let url;
   try {url=new URL(endpoint);} catch {throw new InputError('Invalid subscription');}
@@ -22,28 +25,30 @@ export function registerDevice(db, body) {
       typeof keys?.p256dh!=='string' || Buffer.from(keys.p256dh,'base64url').length!==65 ||
       typeof keys?.auth!=='string' || Buffer.from(keys.auth,'base64url').length!==16)
     throw new InputError('Invalid subscription');
-  const last=db.prepare('SELECT COALESCE(MAX(id),0) AS n FROM notifications WHERE user_id=?').get(demoUser).n;
-  db.prepare(`INSERT INTO push_devices(endpoint,user_id,subscription,lang,last_id) VALUES (?,?,?,?,?)
+  await db.prepare(`INSERT INTO push_devices(endpoint,user_id,subscription,lang,last_id)
+    VALUES (?,?,?,?,(SELECT COALESCE(MAX(id),0) FROM notifications WHERE user_id=?))
     ON CONFLICT(endpoint) DO UPDATE SET subscription=excluded.subscription,lang=excluded.lang`)
-    .run(endpoint,demoUser,JSON.stringify({endpoint,keys}),body.lang==='ja'?'ja':'vi',last);
+    .run(endpoint,demoUser,JSON.stringify({endpoint,keys}),body.lang==='ja'?'ja':'vi',demoUser);
 }
 
-export async function deliverPush(db, send=webpush.sendNotification.bind(webpush)) {
-  for (const device of db.prepare('SELECT * FROM push_devices WHERE retry_at<=?').all(Date.now())) {
-    const pending=db.prepare('SELECT * FROM notifications WHERE id>? AND user_id=? AND due_minute>=? ORDER BY id LIMIT 20')
-      .all(device.last_id,device.user_id,currentMinute()-5);
+export async function deliverPush(db, send=webpush.sendNotification.bind(webpush), lookbackMinutes=5) {
+  db=database(db);
+  for (const device of await db.prepare('SELECT * FROM push_devices WHERE retry_at<=?').all(Date.now())) {
+    const pending=await db.prepare('SELECT * FROM notifications WHERE id>? AND user_id=? AND due_minute>=? ORDER BY id LIMIT 20')
+      .all(device.last_id,device.user_id,currentMinute()-lookbackMinutes);
     for (const item of pending) {
       try {
-        const keys=pushKey(db);
-        const subject=process.env.VAPID_SUBJECT || 'mailto:developer@localhost.localdomain';
+        const keys=await pushKey(db);
+        const productionHost=process.env.VERCEL_PROJECT_PRODUCTION_URL;
+        const subject=process.env.VAPID_SUBJECT || (productionHost ? `https://${productionHost}` : 'mailto:developer@localhost.localdomain');
         await send(JSON.parse(device.subscription),JSON.stringify({id:item.id,message:item.message,lang:device.lang}),{
           TTL:300,timeout:10000,topic:'reminder-'+item.id,
           vapidDetails:{subject,publicKey:keys.public_key,privateKey:keys.private_key}
         });
-        db.prepare('UPDATE push_devices SET last_id=? WHERE endpoint=?').run(item.id,device.endpoint);
+        await db.prepare('UPDATE push_devices SET last_id=? WHERE endpoint=?').run(item.id,device.endpoint);
       } catch(error) {
-        if ([404,410].includes(error.statusCode)) db.prepare('DELETE FROM push_devices WHERE endpoint=?').run(device.endpoint);
-        else db.prepare('UPDATE push_devices SET retry_at=? WHERE endpoint=?').run(Date.now()+30000,device.endpoint);
+        if ([404,410].includes(error.statusCode)) await db.prepare('DELETE FROM push_devices WHERE endpoint=?').run(device.endpoint);
+        else await db.prepare('UPDATE push_devices SET retry_at=? WHERE endpoint=?').run(Date.now()+30000,device.endpoint);
         break;
       }
     }

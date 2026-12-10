@@ -22,6 +22,7 @@ CREATE TABLE IF NOT EXISTS reminders (
   kind TEXT NOT NULL CHECK(kind IN ('daily','weekly','course')),
   time TEXT NOT NULL, days INTEGER NOT NULL CHECK(days BETWEEN 0 AND 127),
   course_id INTEGER, effective_minute INTEGER NOT NULL,
+  minutes_before INTEGER, group_id TEXT NOT NULL DEFAULT 'legacy',
   FOREIGN KEY(user_id,course_id) REFERENCES courses(user_id,id) ON DELETE CASCADE,
   CHECK((kind='course') = (course_id IS NOT NULL)),
   CHECK(kind!='weekly' OR days>0)
@@ -52,6 +53,9 @@ CREATE TABLE IF NOT EXISTS user_badges (
 );
 CREATE TABLE IF NOT EXISTS scheduler (
   id INTEGER PRIMARY KEY CHECK(id=1), last_minute INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS reminder_job_lease (
+  id INTEGER PRIMARY KEY CHECK(id=1), owner TEXT NOT NULL, expires_at INTEGER NOT NULL
 );
 CREATE TABLE IF NOT EXISTS weekly_levels (
   user_id INTEGER NOT NULL REFERENCES users,

@@ -7,7 +7,7 @@ import {join} from 'node:path';
 import {openStore,saveReminder,dispatchDue} from '../backend/store.js';
 import {makeServer} from '../backend/server.js';
 
-test('Ba kiểu lịch, giờ Việt Nam, khởi động lại và chống gửi trùng', t=>{
+test('Ba kiểu lịch, giờ Việt Nam, khởi động lại và chống gửi trùng', async t=>{
   const dir=mkdtempSync(join(tmpdir(),'yth-'));
   const path=join(dir,'app.sqlite');
   let db=openStore(path);
@@ -18,17 +18,17 @@ test('Ba kiểu lịch, giờ Việt Nam, khởi động lại và chống gửi
     {kind:'daily'}, {kind:'weekly',days:[1,3]}, {kind:'course',course_id:1},
     {kind:'weekly',days:[2]}, {kind:'course',course_id:2}
   ];
-  for(const rule of rules) saveReminder(db,null,{...rule,time:'06:30'},monday-2);
-  dispatchDue(db,monday-1);
+  for(const rule of rules) await saveReminder(db,null,{...rule,time:'06:30'},monday-2);
+  await dispatchDue(db,monday-1);
   const count=()=>db.prepare('SELECT COUNT(*) AS n FROM notifications').get().n;
   assert.equal(count(),0);
-  dispatchDue(db,monday);
+  await dispatchDue(db,monday);
   assert.equal(count(),3);
   assert.match(db.prepare('SELECT message FROM notifications WHERE reminder_key=3').get().message,/Mạng máy tính/);
   db.close();db=openStore(path);
-  dispatchDue(db,monday);
+  await dispatchDue(db,monday);
   assert.equal(count(),3);
-  dispatchDue(db,monday+1441);
+  await dispatchDue(db,monday+1441);
   assert.equal(count(),6);
   db.prepare('DELETE FROM reminders WHERE id=1').run();
   assert.equal(count(),6);
@@ -76,7 +76,7 @@ test('Lịch theo môn lưu nguyên nhóm, đổi giờ học và gửi đúng n
   const sunday=Date.parse('2099-01-04T23:30:00+07:00')/60000;
   assert.equal(new Date((sunday+420)*60000).getUTCDay(),0);
   db.prepare('UPDATE scheduler SET last_minute=?').run(sunday-1);
-  dispatchDue(db,sunday);dispatchDue(db,sunday);
+  await dispatchDue(db,sunday);await dispatchDue(db,sunday);
   assert.equal(db.prepare('SELECT COUNT(*) n FROM notifications').get().n,1);
   assert.equal((await put([],30)).status,200);assert.equal(list().length,0);
 });

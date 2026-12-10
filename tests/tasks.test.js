@@ -4,20 +4,20 @@ import {openStore} from '../backend/store.js';
 import {makeServer} from '../backend/server.js';
 import {saveTask} from '../backend/tasks.js';
 
-test('Nhiệm vụ: tối thiểu hai trường, kiểm tra dữ liệu và giữ trạng thái khi sửa',()=>{
+test('Nhiệm vụ: tối thiểu hai trường, kiểm tra dữ liệu và giữ trạng thái khi sửa',async ()=>{
   const db=openStore(':memory:');
   try{
     const body={title:'  Báo cáo  ',deadline:'2026-12-09T21:00+07:00'};
-    const id=saveTask(db,null,body);
+    const id=await saveTask(db,null,body);
     const task=db.prepare('SELECT * FROM tasks WHERE id=?').get(id);
     assert.equal(task.title,'Báo cáo');assert.equal(task.completed_at,null);
     assert.equal(task.course_id,null);assert.equal(task.note,'');assert.equal(task.deadline,'2026-12-09T14:00:00.000Z');
     for(const invalid of [{...body,title:' '},{...body,deadline:'2026-02-30T21:00+07:00'},{...body,deadline:'2026-12-09T21:00'},{...body,course_id:999},{...body,note:4},null])
-      assert.throws(()=>saveTask(db,null,invalid));
+      await assert.rejects(()=>saveTask(db,null,invalid));
     db.prepare('UPDATE tasks SET completed_at=? WHERE id=?').run('2026-12-08T00:00:00Z',id);
-    assert.equal(saveTask(db,id,{...body,course_id:1,note:'Đọc chương 2'}),id);
+    assert.equal(await saveTask(db,id,{...body,course_id:1,note:'Đọc chương 2'}),id);
     assert.equal(db.prepare('SELECT completed_at FROM tasks WHERE id=?').get(id).completed_at,'2026-12-08T00:00:00Z');
-    assert.equal(saveTask(db,999,body),null);
+    assert.equal(await saveTask(db,999,body),null);
   }finally{db.close();}
 });
 

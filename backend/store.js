@@ -1,9 +1,15 @@
+import {database} from './database.js';
 import { DatabaseSync } from 'node:sqlite';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
 export const demoUser = 1;
 export const currentMinute = () => Math.floor(Date.now() / 60000);
+export const demoCourses = [
+  ['Mạng máy tính',1,'07:00','08:30'], ['Thực hành Lập trình mạng',2,'12:30','14:00'],
+  ['Cấu trúc dữ liệu',3,'09:00','10:30'], ['Thiết kế ứng dụng di động',4,'07:00','08:30'],
+  ['ITSS in Japanese 2',5,'09:00','10:30']
+];
 
 export function openStore(path) {
   const db = new DatabaseSync(path);
@@ -41,11 +47,7 @@ export function openStore(path) {
     if (!db.prepare('SELECT id FROM users WHERE id=?').get(demoUser)) {
       db.prepare('INSERT INTO users VALUES (?,?)').run(demoUser, 'Sinh viên mẫu');
       const insert = db.prepare('INSERT INTO courses(user_id,name,weekday,starts,ends) VALUES (1,?,?,?,?)');
-      for (const row of [
-        ['Mạng máy tính',1,'07:00','08:30'], ['Thực hành Lập trình mạng',2,'12:30','14:00'],
-        ['Cấu trúc dữ liệu',3,'09:00','10:30'], ['Thiết kế ứng dụng di động',4,'07:00','08:30'],
-        ['ITSS in Japanese 2',5,'09:00','10:30']
-      ]) insert.run(...row);
+      for (const row of demoCourses) insert.run(...row);
     }
     db.prepare('INSERT OR IGNORE INTO scheduler VALUES (1,?)').run(currentMinute()-1);
     // Credit actions saved by versions that recorded completion before awarding EXP.
@@ -77,7 +79,8 @@ export class InputError extends Error {}
 
 const validTime = value => typeof value === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
 
-export function saveCourse(db, id, body, minute=currentMinute()) {
+export async function saveCourse(db, id, body, minute=currentMinute()) {
+  db=database(db);
   const {name,weekday,starts,ends} = body ?? {};
   if (typeof name !== 'string' || !name.trim() || name.trim().length > 120)
     throw new InputError('Tên môn học phải có từ 1 đến 120 ký tự.');
@@ -86,28 +89,27 @@ export function saveCourse(db, id, body, minute=currentMinute()) {
   if (!validTime(starts) || !validTime(ends) || ends <= starts)
     throw new InputError('Giờ kết thúc phải sau giờ bắt đầu, theo định dạng HH:mm.');
   const args = [name.trim(),weekday,starts,ends];
-  db.exec('BEGIN IMMEDIATE');
-  try {
-    const previous=id===null?null:db.prepare('SELECT weekday,version FROM courses WHERE user_id=? AND id=?').get(demoUser,id);
-    if(id!==null&&!previous){db.exec('COMMIT');return null;}
+  return db.transaction(async db => {
+    const previous=id===null?null:await db.prepare('SELECT weekday,version FROM courses WHERE user_id=? AND id=?').get(demoUser,id);
+    if(id!==null&&!previous)return null;
     if(previous)checkVersion(previous,body.version);
-    const overlap=db.prepare('SELECT id FROM courses WHERE user_id=? AND weekday=? AND starts<? AND ends>? AND id!=?').get(demoUser,weekday,ends,starts,id??-1);
+    const overlap=await db.prepare('SELECT id FROM courses WHERE user_id=? AND weekday=? AND starts<? AND ends>? AND id!=?').get(demoUser,weekday,ends,starts,id??-1);
     if(overlap)throw conflict('overlap','Giờ học trùng với môn khác trong cùng ngày. Chọn khung giờ khác.');
     let saved=id;
     if(id===null){
-      saved=Number(db.prepare('INSERT INTO courses(name,weekday,starts,ends,user_id) VALUES (?,?,?,?,?)').run(...args,demoUser).lastInsertRowid);
+      saved=Number((await db.prepare('INSERT INTO courses(name,weekday,starts,ends,user_id) VALUES (?,?,?,?,?)').run(...args,demoUser)).lastInsertRowid);
     }else{
-      db.prepare('UPDATE courses SET name=?,weekday=?,starts=?,ends=?,version=version+1 WHERE user_id=? AND id=?').run(...args,demoUser,id);
+      await db.prepare('UPDATE courses SET name=?,weekday=?,starts=?,ends=?,version=version+1 WHERE user_id=? AND id=?').run(...args,demoUser,id);
       if(previous.weekday!==weekday)
-        db.prepare('UPDATE reminders SET effective_minute=MAX(effective_minute,?) WHERE user_id=? AND course_id=?').run(minute,demoUser,id);
-      const relative=db.prepare('SELECT id,time,minutes_before FROM reminders WHERE course_id=? AND minutes_before IS NOT NULL').all(id);
+        await db.prepare('UPDATE reminders SET effective_minute=MAX(effective_minute,?) WHERE user_id=? AND course_id=?').run(minute,demoUser,id);
+      const relative=await db.prepare('SELECT id,time,minutes_before FROM reminders WHERE course_id=? AND minutes_before IS NOT NULL').all(id);
       for(const reminder of relative){
         const time=beforeClass(starts,reminder.minutes_before);
-        if(time!==reminder.time)db.prepare('UPDATE reminders SET time=?,effective_minute=? WHERE id=?').run(time,minute,reminder.id);
+        if(time!==reminder.time)await db.prepare('UPDATE reminders SET time=?,effective_minute=? WHERE id=?').run(time,minute,reminder.id);
       }
     }
-    db.exec('COMMIT');return saved;
-  } catch(error) { db.exec('ROLLBACK'); throw error; }
+    return saved;
+  });
 }
 
 function conflict(code,message){
@@ -118,19 +120,20 @@ function checkVersion(row,version){
   if(row.version!==version)throw conflict('stale','Môn học đã thay đổi ở tab khác. Tải lại trang để xem bản mới trước khi sửa hoặc xóa.');
 }
 
-export function deleteCourse(db, id, version) {
-  db.exec('BEGIN IMMEDIATE');
-  try {
-    const previous=db.prepare('SELECT version FROM courses WHERE user_id=? AND id=?').get(demoUser,id);
-    if(!previous){db.exec('COMMIT');return 0;}
+export async function deleteCourse(db, id, version) {
+  db=database(db);
+  return db.transaction(async db => {
+    const previous=await db.prepare('SELECT version FROM courses WHERE user_id=? AND id=?').get(demoUser,id);
+    if(!previous)return 0;
     checkVersion(previous,version);
-    db.prepare('UPDATE tasks SET course_id=NULL WHERE user_id=? AND course_id=?').run(demoUser,id);
-    const deleted = db.prepare('DELETE FROM courses WHERE user_id=? AND id=?').run(demoUser,id).changes;
-    db.exec('COMMIT');return deleted;
-  } catch (error) { db.exec('ROLLBACK');throw error; }
+    await db.prepare('UPDATE tasks SET course_id=NULL WHERE user_id=? AND course_id=?').run(demoUser,id);
+    const deleted = (await db.prepare('DELETE FROM courses WHERE user_id=? AND id=?').run(demoUser,id)).changes;
+    return deleted;
+  });
 }
 
-export function saveReminder(db, id, body, minute=currentMinute()) {
+export async function saveReminder(db, id, body, minute=currentMinute()) {
+  db=database(db);
   const {kind,time,days,course_id} = body ?? {};
   if (!['daily','weekly','course'].includes(kind) || typeof time !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time))
     throw new InputError('Chọn loại lịch và giờ hợp lệ.');
@@ -141,12 +144,12 @@ export function saveReminder(db, id, body, minute=currentMinute()) {
     for (const day of days) mask |= 1 << day;
   }
   if (kind === 'course' && (!Number.isSafeInteger(course_id) ||
-      !db.prepare('SELECT id FROM courses WHERE user_id=? AND id=?').get(demoUser,course_id)))
+      !(await db.prepare('SELECT id FROM courses WHERE user_id=? AND id=?').get(demoUser,course_id))))
     throw new InputError('Chọn môn trong thời khóa biểu.');
   const args = [kind,time,mask,kind==='course' ? course_id : null,minute];
   if (id === null)
-    return Number(db.prepare('INSERT INTO reminders(kind,time,days,course_id,effective_minute,user_id) VALUES (?,?,?,?,?,?)').run(...args,demoUser).lastInsertRowid);
-  return db.prepare('UPDATE reminders SET minutes_before=NULL,kind=?,time=?,days=?,course_id=?,effective_minute=? WHERE user_id=? AND id=?').run(...args,demoUser,id).changes ? id : null;
+    return Number((await db.prepare('INSERT INTO reminders(kind,time,days,course_id,effective_minute,user_id) VALUES (?,?,?,?,?,?)').run(...args,demoUser)).lastInsertRowid);
+  return (await db.prepare('UPDATE reminders SET minutes_before=NULL,kind=?,time=?,days=?,course_id=?,effective_minute=? WHERE user_id=? AND id=?').run(...args,demoUser,id)).changes ? id : null;
 }
 
 function beforeClass(starts,lead){
@@ -155,7 +158,8 @@ function beforeClass(starts,lead){
   return [Math.floor(mins/60),mins%60].map(n=>String(n).padStart(2,'0')).join(':');
 }
 
-export function saveTimetableReminders(db,body,minute=currentMinute(),group='legacy'){
+export async function saveTimetableReminders(db,body,minute=currentMinute(),group='legacy') {
+  db=database(db);
   const {course_ids:ids,minutes_before:lead}=body??{};
   if(!Array.isArray(ids)||ids.some(id=>!Number.isSafeInteger(id))||!Number.isInteger(lead)||lead<0||lead>1439)
     throw new InputError('Chọn môn và số phút từ 0 đến 1439.');
@@ -163,33 +167,31 @@ export function saveTimetableReminders(db,body,minute=currentMinute(),group='leg
   const creating=group===null;
   if(creating&&!selected.size)throw new InputError('Chọn ít nhất một buổi học.');
   group??=randomUUID();
-  db.exec('BEGIN IMMEDIATE');
-  try{
-    const courses=db.prepare('SELECT id,starts FROM courses WHERE user_id=?').all(demoUser);
+  return db.transaction(async db => {
+    const courses=await db.prepare('SELECT id,starts FROM courses WHERE user_id=?').all(demoUser);
     if([...selected].some(id=>!courses.some(c=>c.id===id)))throw new InputError('Môn học không còn trong thời khóa biểu.');
-    const existing=db.prepare('SELECT * FROM reminders WHERE user_id=? AND minutes_before IS NOT NULL AND group_id=?').all(demoUser,group);
+    const existing=await db.prepare('SELECT * FROM reminders WHERE user_id=? AND minutes_before IS NOT NULL AND group_id=?').all(demoUser,group);
     if(!creating && group!=='legacy' && !existing.length)throw conflict('stale','Cụm lịch này đã bị xóa.');
-    const others=db.prepare('SELECT course_id FROM reminders WHERE user_id=? AND minutes_before=? AND group_id<>?').all(demoUser,lead,group);
+    const others=await db.prepare('SELECT course_id FROM reminders WHERE user_id=? AND minutes_before=? AND group_id<>?').all(demoUser,lead,group);
     if(others.some(row=>selected.has(row.course_id)))throw conflict('duplicateReminder','Buổi học đã có cùng mốc nhắc ở cụm khác.');
     for(const r of existing){
-      if(!selected.has(r.course_id))db.prepare('DELETE FROM reminders WHERE id=?').run(r.id);
+      if(!selected.has(r.course_id))await db.prepare('DELETE FROM reminders WHERE id=?').run(r.id);
     }
     for(const c of courses.filter(c=>selected.has(c.id))){
       const time=beforeClass(c.starts,lead),old=existing.find(r=>r.course_id===c.id);
-      if(!old)db.prepare("INSERT INTO reminders(user_id,kind,time,days,course_id,effective_minute,minutes_before,group_id) VALUES (?,'course',?,0,?,?,?,?)").run(demoUser,time,c.id,minute,lead,group);
-      else if(old.minutes_before!==lead)db.prepare('UPDATE reminders SET time=?,minutes_before=?,effective_minute=? WHERE id=?').run(time,lead,minute,old.id);
+      if(!old)await db.prepare("INSERT INTO reminders(user_id,kind,time,days,course_id,effective_minute,minutes_before,group_id) VALUES (?,'course',?,0,?,?,?,?)").run(demoUser,time,c.id,minute,lead,group);
+      else if(old.minutes_before!==lead)await db.prepare('UPDATE reminders SET time=?,minutes_before=?,effective_minute=? WHERE id=?').run(time,lead,minute,old.id);
     }
-    db.exec('COMMIT');
     return group;
-  }catch(error){db.exec('ROLLBACK');throw error;}
+  });
 }
 
 // Giờ Việt Nam (UTC+7), kể cả khi máy chủ chạy ở múi giờ khác.
-export function dispatchDue(db, now=currentMinute()) {
-  db.exec('BEGIN IMMEDIATE');
-  try {
-    const {last_minute:last} = db.prepare('SELECT last_minute FROM scheduler WHERE id=1').get();
-    const schedules = db.prepare('SELECT r.*, c.name,c.weekday,c.starts FROM reminders r LEFT JOIN courses c ON r.course_id=c.id').all();
+export async function dispatchDue(db, now=currentMinute()) {
+  db=database(db);
+  return db.transaction(async db => {
+    const {last_minute:last} = await db.prepare('SELECT last_minute FROM scheduler WHERE id=1').get();
+    const schedules = await db.prepare('SELECT r.*, c.name,c.weekday,c.starts FROM reminders r LEFT JOIN courses c ON r.course_id=c.id').all();
     const insert = db.prepare('INSERT OR IGNORE INTO notifications(user_id,reminder_key,due_minute,message) VALUES (?,?,?,?)');
     // Xét lại phút hiện tại để nhận cả lịch vừa lưu trong phút này.
     for (let minute=Math.max(last,now-1440); minute<=now; minute++) {
@@ -201,13 +203,9 @@ export function dispatchDue(db, now=currentMinute()) {
         if (r.kind==='weekly' && !(r.days & (1<<day))) continue;
         const previousDay=r.minutes_before!=null && r.time>r.starts;
         if (r.kind==='course' && (r.weekday+(previousDay?6:0))%7!==day) continue;
-        insert.run(r.user_id,r.id,minute,'Đến giờ kiểm tra Teams/Slack'+(r.name ? ' cho môn '+r.name : '')+'.');
+        await insert.run(r.user_id,r.id,minute,'Đến giờ kiểm tra Teams/Slack'+(r.name ? ' cho môn '+r.name : '')+'.');
       }
     }
-    db.prepare('UPDATE scheduler SET last_minute=? WHERE id=1').run(Math.max(last,now));
-    db.exec('COMMIT');
-  } catch (error) {
-    db.exec('ROLLBACK');
-    throw error;
-  }
+    await db.prepare('UPDATE scheduler SET last_minute=? WHERE id=1').run(Math.max(last,now));
+  });
 }
