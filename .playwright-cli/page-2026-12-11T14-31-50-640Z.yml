@@ -1,0 +1,48 @@
+- generic [active] [ref=f7e1]:
+  - banner [ref=f7e2]:
+    - generic [ref=f7e3]:
+      - link "MiteOko" [ref=f7e4] [cursor=pointer]:
+        - /url: "#home"
+      - generic [ref=f7e5]:
+        - button "Hướng dẫn" [ref=f7e6] [cursor=pointer]
+        - button "Cài MiteOko" [ref=f7e9] [cursor=pointer]
+        - group [ref=f7e12]:
+          - generic "Thông báo" [ref=f7e13] [cursor=pointer]
+        - group [ref=f7e17]:
+          - generic "Khách" [ref=f7e18] [cursor=pointer]: G
+  - main [ref=f7e19]:
+    - navigation "MiteOko" [ref=f7e20]:
+      - link "Trang chủ" [ref=f7e21] [cursor=pointer]:
+        - /url: "#home"
+      - link "Lịch nhắc" [ref=f7e25] [cursor=pointer]:
+        - /url: "#reminders"
+      - link "Nhiệm vụ" [ref=f7e29] [cursor=pointer]:
+        - /url: "#missions"
+      - link "Thành tựu" [ref=f7e33] [cursor=pointer]:
+        - /url: "#growth"
+    - generic [ref=f7e37]:
+      - generic [ref=f7e38]:
+        - generic [ref=f7e39]:
+          - generic [ref=f7e40]: Từng việc một
+          - heading "Nhiệm vụ" [level=1] [ref=f7e41]
+        - generic [ref=f7e42]:
+          - generic [ref=f7e43]: 0/0 đã xong
+          - button "Tạo nhiệm vụ" [ref=f7e44] [cursor=pointer]
+      - generic [ref=f7e47]:
+        - generic [ref=f7e48]:
+          - generic [ref=f7e49]:
+            - heading "Danh sách nhiệm vụ" [level=2] [ref=f7e50]
+            - generic [ref=f7e51]: 0 / 0
+          - button "Cách tính EXP" [ref=f7e52] [cursor=pointer]
+        - generic [ref=f7e55]:
+          - button "Thời gian Tất cả" [ref=f7e57] [cursor=pointer]:
+            - generic [ref=f7e58]: Thời gian
+            - strong [ref=f7e59]: Tất cả
+          - button "Trạng thái Tất cả" [ref=f7e61] [cursor=pointer]:
+            - generic [ref=f7e62]: Trạng thái
+            - strong [ref=f7e63]: Tất cả
+        - paragraph [ref=f7e65]: Chưa có nhiệm vụ.
+    - status
+    - status
+  - status:
+    - strong

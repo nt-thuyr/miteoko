@@ -8,11 +8,14 @@ let handler;
 export default async function api(req, res) {
   const url = new URL(req.url, 'http://localhost');
   const route = url.searchParams.get('__miteoko_route');
-  if (url.pathname === '/api/miteoko' && route) req.url = `/api/${route}`;
+  if (url.pathname === '/api/miteoko' && route) {
+    url.searchParams.delete('__miteoko_route');
+    req.url = `/api/${route}${url.search}`;
+  }
   if (new URL(req.url, 'http://localhost').pathname === '/api/reminder-tick') return reminderTick(req, res);
 
   try {
-    handler ??= createRequestHandler(await getRemoteStore());
+    handler ??= createRequestHandler(await getRemoteStore(), {auth:true});
   } catch (error) {
     console.error('Unable to open the MiteOko database', error.code);
     res.writeHead(503, {'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store'});

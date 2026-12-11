@@ -12,7 +12,7 @@ self.addEventListener('notificationclick',event=>{
   event.notification.close();
   event.waitUntil((async()=>{
     for(const client of await self.clients.matchAll({type:'window',includeUncontrolled:true}))
-      if(new URL(client.url).origin===self.location.origin){await client.focus();return;}
-    await self.clients.openWindow('/');
+      if(new URL(client.url).origin===self.location.origin && new URL(client.url).pathname==='/app.html'){await client.focus();return;}
+    await self.clients.openWindow('/app.html');
   })());
 });

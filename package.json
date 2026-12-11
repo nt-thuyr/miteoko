@@ -7,9 +7,9 @@
     "node": ">=24"
   },
   "scripts": {
-    "start": "node backend/server.js",
+    "start": "node --env-file-if-exists=.env.local backend/server.js",
     "test": "node --test",
-    "dev": "node --watch backend/server.js"
+    "dev": "node --env-file-if-exists=.env.local --watch backend/server.js"
   },
   "dependencies": {
     "@libsql/client": "^0.18.0",

@@ -40,8 +40,14 @@ test('HTTP phục vụ frontend, TKB mẫu, CRUD và kiểm tra đầu vào',asy
   const server=makeServer(db);
   t.after(()=>db.close());
   const api=(path,method='GET',body)=>request(server,path,method,body);
-  assert.match(await (await api('/')).text(),/Lịch đã thiết lập/);
-  for(const path of ['/app.js','/style.css']) assert.equal((await api(path)).status,200);
+  const landing=await (await api('/')).text();
+  assert.match(landing,/Tiếp tục với chế độ khách/);
+  assert.match(landing,/Cài MiteOko/);
+  const app=await (await api('/app.html')).text();
+  assert.match(app,/Lịch đã thiết lập/);
+  assert.match(app,/id="accountAvatar"/);
+  assert.doesNotMatch(app,/class="install"/);
+  for(const path of ['/app.js','/landing.js','/landing.css','/style.css']) assert.equal((await api(path)).status,200);
   assert.equal((await (await api('/api/courses')).json()).length,5);
   const path='/api/reminders';
   for(const body of [{kind:'weekly',time:'09:00',days:[]},{kind:'invalid',time:'12:00'},
@@ -56,6 +62,46 @@ test('HTTP phục vụ frontend, TKB mẫu, CRUD và kiểm tra đầu vào',asy
   assert.equal((await api(path+'/'+id,'DELETE')).status,404);
   assert.deepEqual(await (await api(path)).json(),[]);
   assert.deepEqual(await (await api('/api/notifications')).json(),[]);
+});
+
+test('Không tạo hoặc sửa thành lịch nhắc trùng',async t=>{
+  const db=openStore(':memory:');t.after(()=>db.close());
+  const server=makeServer(db);
+  const create=body=>request(server,'/api/reminders','POST',body);
+  const daily={kind:'daily',time:'20:00'};
+  const [first,second]=await Promise.all([create(daily),create(daily)]);
+  assert.deepEqual([first.status,second.status].sort(),[201,409]);
+  assert.equal((await (first.status===409?first:second).json()).code,'duplicateReminder');
+  const dailyId=(await (first.status===201?first:second).json()).id;
+  assert.equal((await create({kind:'weekly',time:'20:00',days:[0,1,2,3,4,5,6]})).status,409);
+  const weekly={kind:'weekly',time:'08:00',days:[1,3]};
+  assert.equal((await create(weekly)).status,201);
+  assert.equal((await create({...weekly,days:[3,1,1]})).status,409);
+  const different=await create({kind:'weekly',time:'08:00',days:[2]});
+  assert.equal(different.status,201);
+  const differentId=(await different.json()).id;
+  assert.equal((await request(server,'/api/reminders/'+differentId,'PUT',{...weekly,days:[3,1]})).status,409);
+  assert.equal((await request(server,'/api/reminders/'+dailyId,'PUT',daily)).status,200);
+  const rows=await (await request(server,'/api/reminders')).json();
+  assert.equal(rows.length,3);
+  assert.deepEqual(rows.find(row=>row.id===differentId).days,[2]);
+});
+
+test('Lịch theo môn không được trùng giữa cách tạo thủ công và theo thời khóa biểu',async t=>{
+  const db=openStore(':memory:');t.after(()=>db.close());
+  const server=makeServer(db);
+  const manual={kind:'course',course_id:1,time:'06:30'};
+  assert.equal((await request(server,'/api/reminders','POST',manual)).status,201);
+  assert.equal((await request(server,'/api/reminders','POST',manual)).status,409);
+  assert.equal((await request(server,'/api/timetable-reminders','POST',{course_ids:[1],minutes_before:30})).status,409);
+  const relative=await request(server,'/api/timetable-reminders','POST',{course_ids:[1],minutes_before:45});
+  assert.equal(relative.status,201);
+  const {group_id:group}=await relative.json();
+  assert.equal((await request(server,'/api/timetable-reminders/'+group,'PUT',{course_ids:[1],minutes_before:30})).status,409);
+  const course=await (await request(server,'/api/courses/1')).json();
+  assert.equal((await request(server,'/api/courses/1','PUT',{...course,starts:'07:15'})).status,409);
+  assert.equal(db.prepare('SELECT starts FROM courses WHERE id=1').get().starts,'07:00');
+  assert.equal(db.prepare('SELECT COUNT(*) n FROM reminders').get().n,2);
 });
 
 test('Lịch theo môn lưu nguyên nhóm, đổi giờ học và gửi đúng ngày trước nửa đêm',async t=>{

@@ -1,0 +1,129 @@
+- generic [active] [ref=f4e1]:
+  - banner [ref=f4e2]:
+    - generic [ref=f4e3]:
+      - link "MiteOko" [ref=f4e4] [cursor=pointer]:
+        - /url: "#home"
+      - generic [ref=f4e5]:
+        - button "Hướng dẫn" [ref=f4e6] [cursor=pointer]
+        - button "Cài MiteOko" [ref=f4e9] [cursor=pointer]
+        - group [ref=f4e12]:
+          - generic "Thông báo" [ref=f4e13] [cursor=pointer]
+        - group [ref=f4e17]:
+          - generic "Khách" [ref=f4e18] [cursor=pointer]: G
+  - main [ref=f4e19]:
+    - navigation "MiteOko" [ref=f4e20]:
+      - link "Trang chủ" [ref=f4e21] [cursor=pointer]:
+        - /url: "#home"
+      - link "Lịch nhắc" [ref=f4e25] [cursor=pointer]:
+        - /url: "#reminders"
+      - link "Nhiệm vụ" [ref=f4e29] [cursor=pointer]:
+        - /url: "#missions"
+      - link "Thành tựu" [ref=f4e33] [cursor=pointer]:
+        - /url: "#growth"
+    - generic [ref=f4e37]:
+      - generic [ref=f4e38]:
+        - generic [ref=f4e39]:
+          - generic [ref=f4e40]: Từng việc một
+          - heading "Nhiệm vụ" [level=1] [ref=f4e41]
+        - generic [ref=f4e42]:
+          - generic [ref=f4e43]: 1/10 đã xong
+          - button "Tạo nhiệm vụ" [ref=f4e44] [cursor=pointer]
+      - generic [ref=f4e47]:
+        - generic [ref=f4e48]:
+          - generic [ref=f4e49]:
+            - heading "Danh sách nhiệm vụ" [level=2] [ref=f4e50]
+            - generic [ref=f4e51]: 10 / 10
+          - button "Cách tính EXP" [ref=f4e52] [cursor=pointer]
+        - generic [ref=f4e55]:
+          - button "Thời gian Tất cả" [ref=f4e57] [cursor=pointer]:
+            - generic [ref=f4e58]: Thời gian
+            - strong [ref=f4e59]: Tất cả
+          - button "Trạng thái Tất cả" [ref=f4e61] [cursor=pointer]:
+            - generic [ref=f4e62]: Trạng thái
+            - strong [ref=f4e63]: Tất cả
+        - generic [ref=f4e64]:
+          - heading "Thứ 6, 4 thg 12" [level=3] [ref=f4e65]
+          - generic [ref=f4e66]:
+            - generic [ref=f4e67] [cursor=pointer]:
+              - checkbox "Đánh dấu hoàn thành Tuần trước" [ref=f4e68]
+              - generic [ref=f4e69]:
+                - strong [ref=f4e70]: Tuần trước
+                - generic [ref=f4e71]: Quá hạn • 08:00 4/12/26
+            - generic [ref=f4e72]:
+              - button "Sửa nhiệm vụ Tuần trước" [ref=f4e73] [cursor=pointer]
+              - button "Xóa nhiệm vụ Tuần trước" [ref=f4e76] [cursor=pointer]
+          - heading "Hôm nay" [level=3] [ref=f4e79]
+          - generic [ref=f4e80]:
+            - generic [ref=f4e81] [cursor=pointer]:
+              - checkbox "Đánh dấu hoàn thành Hôm nay A" [ref=f4e82]
+              - generic [ref=f4e83]:
+                - strong [ref=f4e84]: Hôm nay A
+                - generic [ref=f4e85]: 23:00 11/12/26
+            - generic [ref=f4e86]:
+              - button "Sửa nhiệm vụ Hôm nay A" [ref=f4e87] [cursor=pointer]
+              - button "Xóa nhiệm vụ Hôm nay A" [ref=f4e90] [cursor=pointer]
+          - heading "Ngày mai" [level=3] [ref=f4e93]
+          - generic [ref=f4e94]:
+            - generic [ref=f4e95] [cursor=pointer]:
+              - checkbox "Đánh dấu hoàn thành Ngày mai" [ref=f4e96]
+              - generic [ref=f4e97]:
+                - strong [ref=f4e98]: Ngày mai
+                - generic [ref=f4e99]: 23:00 12/12/26
+            - generic [ref=f4e100]:
+              - button "Sửa nhiệm vụ Ngày mai" [ref=f4e101] [cursor=pointer]
+              - button "Xóa nhiệm vụ Ngày mai" [ref=f4e104] [cursor=pointer]
+          - heading "Thứ 6, 18 thg 12" [level=3] [ref=f4e107]
+          - generic [ref=f4e108]:
+            - generic [ref=f4e109] [cursor=pointer]:
+              - checkbox "Đánh dấu hoàn thành Tuần sau" [ref=f4e110]
+              - generic [ref=f4e111]:
+                - strong [ref=f4e112]: Tuần sau
+                - generic [ref=f4e113]: 23:00 18/12/26
+            - generic [ref=f4e114]:
+              - button "Sửa nhiệm vụ Tuần sau" [ref=f4e115] [cursor=pointer]
+              - button "Xóa nhiệm vụ Tuần sau" [ref=f4e118] [cursor=pointer]
+          - heading "Không có hạn" [level=3] [ref=f4e121]
+          - generic [ref=f4e122]:
+            - generic [ref=f4e123] [cursor=pointer]:
+              - checkbox "Đánh dấu hoàn thành Không hạn 0" [ref=f4e124]
+              - generic [ref=f4e125]:
+                - strong [ref=f4e126]: Không hạn 0
+                - generic [ref=f4e127]: Không có hạn
+            - generic [ref=f4e128]:
+              - button "Sửa nhiệm vụ Không hạn 0" [ref=f4e129] [cursor=pointer]
+              - button "Xóa nhiệm vụ Không hạn 0" [ref=f4e132] [cursor=pointer]
+          - generic [ref=f4e135]:
+            - generic [ref=f4e136] [cursor=pointer]:
+              - checkbox "Đánh dấu hoàn thành Không hạn 1" [ref=f4e137]
+              - generic [ref=f4e138]:
+                - strong [ref=f4e139]: Không hạn 1
+                - generic [ref=f4e140]: Không có hạn
+            - generic [ref=f4e141]:
+              - button "Sửa nhiệm vụ Không hạn 1" [ref=f4e142] [cursor=pointer]
+              - button "Xóa nhiệm vụ Không hạn 1" [ref=f4e145] [cursor=pointer]
+          - generic [ref=f4e148]:
+            - generic [ref=f4e149] [cursor=pointer]:
+              - checkbox "Đánh dấu hoàn thành Không hạn 2" [ref=f4e150]
+              - generic [ref=f4e151]:
+                - strong [ref=f4e152]: Không hạn 2
+                - generic [ref=f4e153]: Không có hạn
+            - generic [ref=f4e154]:
+              - button "Sửa nhiệm vụ Không hạn 2" [ref=f4e155] [cursor=pointer]
+              - button "Xóa nhiệm vụ Không hạn 2" [ref=f4e158] [cursor=pointer]
+          - generic [ref=f4e161]:
+            - generic [ref=f4e162] [cursor=pointer]:
+              - checkbox "Đánh dấu hoàn thành Không hạn 3" [ref=f4e163]
+              - generic [ref=f4e164]:
+                - strong [ref=f4e165]: Không hạn 3
+                - generic [ref=f4e166]: Không có hạn
+            - generic [ref=f4e167]:
+              - button "Sửa nhiệm vụ Không hạn 3" [ref=f4e168] [cursor=pointer]
+              - button "Xóa nhiệm vụ Không hạn 3" [ref=f4e171] [cursor=pointer]
+        - navigation "Trang nhiệm vụ" [ref=f4e174]:
+          - button "Trước" [disabled] [ref=f4e175]
+          - generic [ref=f4e176]: Trang 1/2
+          - button "Sau" [ref=f4e177] [cursor=pointer]
+    - status
+    - status
+  - status:
+    - strong

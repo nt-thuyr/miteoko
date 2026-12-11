@@ -2,6 +2,7 @@ import {database} from './database.js';
 import { DatabaseSync } from 'node:sqlite';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { currentUser } from './user-context.js';
 
 export const demoUser = 1;
 export const currentMinute = () => Math.floor(Date.now() / 60000);
@@ -90,21 +91,24 @@ export async function saveCourse(db, id, body, minute=currentMinute()) {
     throw new InputError('Giờ kết thúc phải sau giờ bắt đầu, theo định dạng HH:mm.');
   const args = [name.trim(),weekday,starts,ends];
   return db.transaction(async db => {
-    const previous=id===null?null:await db.prepare('SELECT weekday,version FROM courses WHERE user_id=? AND id=?').get(demoUser,id);
+    const previous=id===null?null:await db.prepare('SELECT weekday,version FROM courses WHERE user_id=? AND id=?').get(currentUser(),id);
     if(id!==null&&!previous)return null;
     if(previous)checkVersion(previous,body.version);
-    const overlap=await db.prepare('SELECT id FROM courses WHERE user_id=? AND weekday=? AND starts<? AND ends>? AND id!=?').get(demoUser,weekday,ends,starts,id??-1);
+    const overlap=await db.prepare('SELECT id FROM courses WHERE user_id=? AND weekday=? AND starts<? AND ends>? AND id!=?').get(currentUser(),weekday,ends,starts,id??-1);
     if(overlap)throw conflict('overlap','Giờ học trùng với môn khác trong cùng ngày. Chọn khung giờ khác.');
     let saved=id;
     if(id===null){
-      saved=Number((await db.prepare('INSERT INTO courses(name,weekday,starts,ends,user_id) VALUES (?,?,?,?,?)').run(...args,demoUser)).lastInsertRowid);
+      saved=Number((await db.prepare('INSERT INTO courses(name,weekday,starts,ends,user_id) VALUES (?,?,?,?,?)').run(...args,currentUser())).lastInsertRowid);
     }else{
-      await db.prepare('UPDATE courses SET name=?,weekday=?,starts=?,ends=?,version=version+1 WHERE user_id=? AND id=?').run(...args,demoUser,id);
+      await db.prepare('UPDATE courses SET name=?,weekday=?,starts=?,ends=?,version=version+1 WHERE user_id=? AND id=?').run(...args,currentUser(),id);
       if(previous.weekday!==weekday)
-        await db.prepare('UPDATE reminders SET effective_minute=MAX(effective_minute,?) WHERE user_id=? AND course_id=?').run(minute,demoUser,id);
-      const relative=await db.prepare('SELECT id,time,minutes_before FROM reminders WHERE course_id=? AND minutes_before IS NOT NULL').all(id);
-      for(const reminder of relative){
+        await db.prepare('UPDATE reminders SET effective_minute=MAX(effective_minute,?) WHERE user_id=? AND course_id=?').run(minute,currentUser(),id);
+      const reminders=await db.prepare('SELECT id,time,minutes_before FROM reminders WHERE user_id=? AND course_id=?').all(currentUser(),id);
+      for(const reminder of reminders.filter(r=>r.minutes_before!==null)){
         const time=beforeClass(starts,reminder.minutes_before);
+        if(time!==reminder.time && reminders.some(other=>other.id!==reminder.id &&
+          (other.minutes_before===null?other.time:beforeClass(starts,other.minutes_before))===time))
+          throw conflict('duplicateReminder','Lịch nhắc này đã tồn tại.');
         if(time!==reminder.time)await db.prepare('UPDATE reminders SET time=?,effective_minute=? WHERE id=?').run(time,minute,reminder.id);
       }
     }
@@ -123,11 +127,11 @@ function checkVersion(row,version){
 export async function deleteCourse(db, id, version) {
   db=database(db);
   return db.transaction(async db => {
-    const previous=await db.prepare('SELECT version FROM courses WHERE user_id=? AND id=?').get(demoUser,id);
+    const previous=await db.prepare('SELECT version FROM courses WHERE user_id=? AND id=?').get(currentUser(),id);
     if(!previous)return 0;
     checkVersion(previous,version);
-    await db.prepare('UPDATE tasks SET course_id=NULL WHERE user_id=? AND course_id=?').run(demoUser,id);
-    const deleted = (await db.prepare('DELETE FROM courses WHERE user_id=? AND id=?').run(demoUser,id)).changes;
+    await db.prepare('UPDATE tasks SET course_id=NULL WHERE user_id=? AND course_id=?').run(currentUser(),id);
+    const deleted = (await db.prepare('DELETE FROM courses WHERE user_id=? AND id=?').run(currentUser(),id)).changes;
     return deleted;
   });
 }
@@ -143,13 +147,24 @@ export async function saveReminder(db, id, body, minute=currentMinute()) {
       throw new InputError('Chọn ít nhất một thứ hợp lệ.');
     for (const day of days) mask |= 1 << day;
   }
-  if (kind === 'course' && (!Number.isSafeInteger(course_id) ||
-      !(await db.prepare('SELECT id FROM courses WHERE user_id=? AND id=?').get(demoUser,course_id))))
+  if (kind === 'course' && !Number.isSafeInteger(course_id))
     throw new InputError('Chọn môn trong thời khóa biểu.');
   const args = [kind,time,mask,kind==='course' ? course_id : null,minute];
-  if (id === null)
-    return Number((await db.prepare('INSERT INTO reminders(kind,time,days,course_id,effective_minute,user_id) VALUES (?,?,?,?,?,?)').run(...args,demoUser)).lastInsertRowid);
-  return (await db.prepare('UPDATE reminders SET minutes_before=NULL,kind=?,time=?,days=?,course_id=?,effective_minute=? WHERE user_id=? AND id=?').run(...args,demoUser,id)).changes ? id : null;
+  return db.transaction(async db => {
+    if (kind === 'course' && !(await db.prepare('SELECT id FROM courses WHERE user_id=? AND id=?').get(currentUser(),course_id)))
+      throw new InputError('Chọn môn trong thời khóa biểu.');
+    if(id!==null && !(await db.prepare('SELECT id FROM reminders WHERE user_id=? AND id=?').get(currentUser(),id)))
+      return null;
+    const allDays=kind==='daily'||(kind==='weekly'&&mask===127);
+    const duplicate=await db.prepare(`SELECT id FROM reminders WHERE user_id=? AND id<>? AND time=?
+      AND ((kind=? AND days=? AND course_id IS ?)
+        OR (?=1 AND (kind='daily' OR (kind='weekly' AND days=127))))`).get(
+      currentUser(),id??-1,time,kind,mask,kind==='course'?course_id:null,allDays?1:0);
+    if(duplicate)throw conflict('duplicateReminder','Lịch nhắc này đã tồn tại.');
+    if (id === null)
+      return Number((await db.prepare('INSERT INTO reminders(kind,time,days,course_id,effective_minute,user_id) VALUES (?,?,?,?,?,?)').run(...args,currentUser())).lastInsertRowid);
+    return (await db.prepare('UPDATE reminders SET minutes_before=NULL,kind=?,time=?,days=?,course_id=?,effective_minute=? WHERE user_id=? AND id=?').run(...args,currentUser(),id)).changes ? id : null;
+  });
 }
 
 function beforeClass(starts,lead){
@@ -168,18 +183,22 @@ export async function saveTimetableReminders(db,body,minute=currentMinute(),grou
   if(creating&&!selected.size)throw new InputError('Chọn ít nhất một buổi học.');
   group??=randomUUID();
   return db.transaction(async db => {
-    const courses=await db.prepare('SELECT id,starts FROM courses WHERE user_id=?').all(demoUser);
+    const courses=await db.prepare('SELECT id,starts FROM courses WHERE user_id=?').all(currentUser());
     if([...selected].some(id=>!courses.some(c=>c.id===id)))throw new InputError('Môn học không còn trong thời khóa biểu.');
-    const existing=await db.prepare('SELECT * FROM reminders WHERE user_id=? AND minutes_before IS NOT NULL AND group_id=?').all(demoUser,group);
+    const existing=await db.prepare('SELECT * FROM reminders WHERE user_id=? AND minutes_before IS NOT NULL AND group_id=?').all(currentUser(),group);
     if(!creating && group!=='legacy' && !existing.length)throw conflict('stale','Cụm lịch này đã bị xóa.');
-    const others=await db.prepare('SELECT course_id FROM reminders WHERE user_id=? AND minutes_before=? AND group_id<>?').all(demoUser,lead,group);
-    if(others.some(row=>selected.has(row.course_id)))throw conflict('duplicateReminder','Buổi học đã có cùng mốc nhắc ở cụm khác.');
+    const reminders=await db.prepare("SELECT id,course_id,time FROM reminders WHERE user_id=? AND kind='course'").all(currentUser());
+    for(const c of courses.filter(c=>selected.has(c.id))){
+      const old=existing.find(r=>r.course_id===c.id);
+      if(reminders.some(r=>r.course_id===c.id && r.time===beforeClass(c.starts,lead) && r.id!==old?.id))
+        throw conflict('duplicateReminder','Lịch nhắc này đã tồn tại.');
+    }
     for(const r of existing){
       if(!selected.has(r.course_id))await db.prepare('DELETE FROM reminders WHERE id=?').run(r.id);
     }
     for(const c of courses.filter(c=>selected.has(c.id))){
       const time=beforeClass(c.starts,lead),old=existing.find(r=>r.course_id===c.id);
-      if(!old)await db.prepare("INSERT INTO reminders(user_id,kind,time,days,course_id,effective_minute,minutes_before,group_id) VALUES (?,'course',?,0,?,?,?,?)").run(demoUser,time,c.id,minute,lead,group);
+      if(!old)await db.prepare("INSERT INTO reminders(user_id,kind,time,days,course_id,effective_minute,minutes_before,group_id) VALUES (?,'course',?,0,?,?,?,?)").run(currentUser(),time,c.id,minute,lead,group);
       else if(old.minutes_before!==lead)await db.prepare('UPDATE reminders SET time=?,minutes_before=?,effective_minute=? WHERE id=?').run(time,lead,minute,old.id);
     }
     return group;

@@ -1,5 +1,6 @@
 import {database} from './database.js';
-import { demoUser, InputError } from './store.js';
+import { InputError } from './store.js';
+import { currentUser } from './user-context.js';
 
 export async function saveTask(db, id, body) {
   db=database(db);
@@ -18,11 +19,11 @@ export async function saveTask(db, id, body) {
       throw new InputError('Hạn hoàn thành không tồn tại.');
   }
   if (typeof note !== 'string' || note.length > 4000) throw new InputError('Ghi chú tối đa 4000 ký tự.');
-  if (course_id !== null && (!Number.isSafeInteger(course_id) || !(await db.prepare('SELECT id FROM courses WHERE user_id=? AND id=?').get(demoUser, course_id))))
+  if (course_id !== null && (!Number.isSafeInteger(course_id) || !(await db.prepare('SELECT id FROM courses WHERE user_id=? AND id=?').get(currentUser(), course_id))))
     throw new InputError('Môn học không hợp lệ.');
   const args = [title.trim(), deadline ? new Date(deadline).toISOString() : '', course_id, note];
-  if (id === null) return Number((await db.prepare('INSERT INTO tasks(title,deadline,course_id,note,user_id) VALUES (?,?,?,?,?)').run(...args, demoUser)).lastInsertRowid);
-  return (await db.prepare('UPDATE tasks SET title=?,deadline=?,course_id=?,note=? WHERE id=? AND user_id=? AND archived_at IS NULL').run(...args, id, demoUser)).changes ? id : null;
+  if (id === null) return Number((await db.prepare('INSERT INTO tasks(title,deadline,course_id,note,user_id) VALUES (?,?,?,?,?)').run(...args, currentUser())).lastInsertRowid);
+  return (await db.prepare('UPDATE tasks SET title=?,deadline=?,course_id=?,note=? WHERE id=? AND user_id=? AND archived_at IS NULL').run(...args, id, currentUser())).changes ? id : null;
 }
 
 export async function setTaskStatus(db,id,status) {
@@ -31,6 +32,6 @@ export async function setTaskStatus(db,id,status) {
   const timestamp=status==='completed'?new Date().toISOString():null;
   return (await db.prepare(`UPDATE tasks SET completed_at=CASE WHEN ? IS NULL THEN NULL
     ELSE COALESCE(completed_at,?) END WHERE id=? AND user_id=? AND archived_at IS NULL
-    RETURNING id,completed_at`).get(timestamp,timestamp,id,demoUser)) ?? null;
+    RETURNING id,completed_at`).get(timestamp,timestamp,id,currentUser())) ?? null;
 }
 

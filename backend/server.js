@@ -3,7 +3,9 @@ import { createServer } from 'node:http';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
-import { openStore, dispatchDue, saveReminder, saveCourse, deleteCourse, demoUser, InputError } from './store.js';
+import { openStore, dispatchDue, saveReminder, saveCourse, deleteCourse, InputError } from './store.js';
+import { currentUser, withUser } from './user-context.js';
+import { resolveIdentity, authStatus, startGoogle, completeGoogle, logout } from './auth.js';
 import { pushKey, registerDevice, deliverPush } from './push.js';
 
 async function readBody(req) {
@@ -20,30 +22,34 @@ import {saveTask,setTaskStatus} from './tasks.js';
 import {saveTimetableReminders} from './store.js';
 import {checkNotification} from './notification-check.js';
 import {growth,recordWeek} from './levels.js';
+import {evaluateBadges} from './badges.js';
 
 function rewardResult(db,action){
   return db.transaction(async db => {
     const total=db.prepare('SELECT COALESCE(SUM(points),0) AS points FROM exp_events WHERE user_id=?');
-    const before=(await total.get(demoUser)).points;
+    const before=(await total.get(currentUser())).points;
     const result=await action(db);
-    const after=(await total.get(demoUser)).points;
+    const after=(await total.get(currentUser())).points;
     const level=1+Math.floor(after/100);
-    return result && {...result,exp_delta:after-before,level_up:level>1+Math.floor(before/100)?level:null};
+    const awards=result?await evaluateBadges(db):null;
+    return result && {...result,exp_delta:after-before,level_up:level>1+Math.floor(before/100)?level:null,new_badges:awards.newlyEarned};
   });
 }
 
-export function makeServer(db) {
-  return createServer(createRequestHandler(db));
+export function makeServer(db, options = {}) {
+  return createServer(createRequestHandler(db, options));
 }
 
-export function createRequestHandler(db) {
+export function createRequestHandler(db, { auth = false } = {}) {
   db=database(db);
   const assets = new Map(Object.entries({
-    '/':['index.html','text/html'], '/app.js':['app.js','text/javascript'], '/style.css':['style.css','text/css']
+    '/':['index.html','text/html'], '/app.html':['app.html','text/html'],
+    '/app.js':['app.js','text/javascript'], '/landing.js':['landing.js','text/javascript'],
+    '/style.css':['style.css','text/css'], '/landing.css':['landing.css','text/css']
   }));
   for(const [name,type] of Object.entries({
     'sw.js':'text/javascript','ui.js':'text/javascript','notification-text.js':'text/javascript',
-    'manifest.webmanifest':'application/manifest+json','icon-192.png':'image/png','icon-512.png':'image/png'
+    'manifest.webmanifest':'application/manifest+json','logo.svg':'image/svg+xml','icon-192.png':'image/png','icon-512.png':'image/png'
   })) assets.set('/'+name,[name,type]);
   for(const weight of ['Regular','SemiBold']){
     const file='fonts/ChakraPetch-'+weight+'.ttf';
@@ -64,6 +70,24 @@ export function createRequestHandler(db) {
         res.writeHead(200,{'Content-Type':type+'; charset=utf-8'});
         return res.end(readFileSync(new URL('../frontend/'+file,import.meta.url)));
       }
+      const identity = auth ? await resolveIdentity(db, req, res) : {userId:1,guestId:1,authenticated:false};
+      if (url.pathname === '/api/auth/session' && req.method === 'GET') return send(200,await authStatus(db,identity));
+      if (auth && url.pathname === '/api/auth/google' && req.method === 'GET') {
+        const result = await startGoogle(db,req,identity);
+        if (result.location) {res.writeHead(302,{Location:result.location,'Cache-Control':'no-store'});return res.end();}
+        return send(result.status,result.body);
+      }
+      if (auth && url.pathname === '/api/auth/callback' && req.method === 'GET') {
+        let success = false;
+        try { success = await completeGoogle(db,req,res,identity,url); }
+        catch(error) { console.error('Google sign-in failed',error); }
+        res.writeHead(302,{Location:success?'/app.html?auth=ok':'/app.html?auth=error','Cache-Control':'no-store'});
+        return res.end();
+      }
+      if (auth && url.pathname === '/api/auth/logout' && req.method === 'POST') {
+        await logout(db,req,res);return send(200,{ok:true});
+      }
+      return await withUser(identity.userId,async () => {
       if (req.method==='GET' && url.pathname==='/api/push/key') return send(200,{key:(await pushKey(db)).public_key});
       if (req.method==='POST' && url.pathname==='/api/push/devices') {
         if(!req.headers['content-type']?.startsWith('application/json')) return send(415,{error:'JSON required'});
@@ -75,13 +99,13 @@ export function createRequestHandler(db) {
         return send(200,{ok:true});
       }
       if (req.method==='GET' && url.pathname==='/api/courses')
-        return send(200,await db.prepare('SELECT id,name,weekday,starts,ends,version FROM courses WHERE user_id=? ORDER BY (weekday+6)%7,starts,id').all(demoUser));
+        return send(200,await db.prepare('SELECT id,name,weekday,starts,ends,version FROM courses WHERE user_id=? ORDER BY (weekday+6)%7,starts,id').all(currentUser()));
       if (req.method==='DELETE' && url.pathname==='/api/notifications/checked') {
-        const result=await db.prepare('UPDATE notifications SET archived_at=? WHERE user_id=? AND checked_at IS NOT NULL AND archived_at IS NULL').run(new Date().toISOString(),demoUser);
+        const result=await db.prepare('UPDATE notifications SET archived_at=? WHERE user_id=? AND checked_at IS NOT NULL AND archived_at IS NULL').run(new Date().toISOString(),currentUser());
         return send(200,{archived:result.changes});
       }
       if (req.method==='GET' && url.pathname==='/api/notifications')
-        return send(200,await db.prepare('SELECT id,message,due_minute,checked_at FROM notifications WHERE user_id=? AND archived_at IS NULL ORDER BY due_minute DESC,id DESC LIMIT 50').all(demoUser));
+        return send(200,await db.prepare('SELECT id,message,due_minute,checked_at FROM notifications WHERE user_id=? AND archived_at IS NULL ORDER BY due_minute DESC,id DESC LIMIT 50').all(currentUser()));
       if (req.method==='GET' && url.pathname==='/api/levels') return send(200,await growth(db));
       const checked = /^\/api\/notifications\/(\d+)\/check$/.exec(url.pathname);
       if (checked && req.method==='POST') {
@@ -90,7 +114,7 @@ export function createRequestHandler(db) {
       }
       if(req.method==='DELETE' && url.pathname==='/api/tasks/completed'){
         const cleared=(await db.prepare("UPDATE tasks SET archived_at=? WHERE user_id=? AND archived_at IS NULL AND completed_at IS NOT NULL")
-          .run(new Date().toISOString(),demoUser)).changes;
+          .run(new Date().toISOString(),currentUser())).changes;
         return send(200,{cleared});
       }
       const taskMatch=/^\/api\/tasks(?:\/(\d+))?$/.exec(url.pathname);
@@ -103,12 +127,12 @@ export function createRequestHandler(db) {
         }
         if(req.method==='DELETE' && id!==null){
           const removed=(await db.prepare('UPDATE tasks SET archived_at=? WHERE id=? AND user_id=? AND archived_at IS NULL')
-            .run(new Date().toISOString(),id,demoUser)).changes;
+            .run(new Date().toISOString(),id,currentUser())).changes;
           return send(removed?200:404,removed?{id}:{error:'Không tìm thấy nhiệm vụ.'});
         }
         if(req.method==='GET') {
           const select="SELECT id,title,NULLIF(deadline,'') AS deadline,course_id,note,completed_at FROM tasks WHERE user_id=? AND archived_at IS NULL";
-          const result=id===null?await db.prepare(select+' ORDER BY deadline IS NULL,deadline,id').all(demoUser):await db.prepare(select+' AND id=?').get(demoUser,id);
+          const result=id===null?await db.prepare(select+' ORDER BY deadline IS NULL,deadline,id').all(currentUser()):await db.prepare(select+' AND id=?').get(currentUser(),id);
           return send(result?200:404,result??{error:'Không tìm thấy nhiệm vụ.'});
         }
         if((req.method==='POST'&&id===null)||(req.method==='PUT'&&id!==null)) {
@@ -124,7 +148,7 @@ export function createRequestHandler(db) {
         const id = courseMatch[1] ? Number(courseMatch[1]) : null;
         if (id !== null && (!Number.isSafeInteger(id) || id < 1)) throw new InputError('ID không hợp lệ.');
         if (req.method==='GET' && id!==null) {
-          const row=await db.prepare('SELECT id,name,weekday,starts,ends,version FROM courses WHERE user_id=? AND id=?').get(demoUser,id);
+          const row=await db.prepare('SELECT id,name,weekday,starts,ends,version FROM courses WHERE user_id=? AND id=?').get(currentUser(),id);
           return send(row?200:404,row??{error:'Không tìm thấy môn học.'});
         }
         if (req.method==='DELETE' && id!==null)
@@ -146,11 +170,11 @@ export function createRequestHandler(db) {
         const id = match[1] ? Number(match[1]) : null;
         if (id !== null && (!Number.isSafeInteger(id) || id < 1)) throw new InputError('ID không hợp lệ.');
         if (req.method==='GET' && id===null) {
-          const rows=await db.prepare('SELECT id,kind,time,days,course_id,minutes_before,group_id FROM reminders WHERE user_id=? ORDER BY time,id').all(demoUser);
+          const rows=await db.prepare('SELECT id,kind,time,days,course_id,minutes_before,group_id FROM reminders WHERE user_id=? ORDER BY time,id').all(currentUser());
           return send(200,rows.map(({minutes_before,group_id,...row})=>({...row,...(minutes_before===null?{}:{minutes_before,group_id}),days:[0,1,2,3,4,5,6].filter(d=>row.days & (1<<d))})));
         }
         if (req.method==='DELETE' && id!==null &&
-            (await db.prepare('DELETE FROM reminders WHERE user_id=? AND id=?').run(demoUser,id)).changes)
+            (await db.prepare('DELETE FROM reminders WHERE user_id=? AND id=?').run(currentUser(),id)).changes)
           return send(200,{id});
         if ((req.method==='POST' && id===null) || (req.method==='PUT' && id!==null)) {
           const body=await readBody(req);
@@ -159,6 +183,7 @@ export function createRequestHandler(db) {
         }
       }
       send(404,{error:'Không tìm thấy dữ liệu.'});
+      });
     } catch(error) {
       if (!(error instanceof InputError)) console.error(error);
       send(error instanceof InputError?(error.status??400):500,{error:error instanceof InputError?error.message:'Lỗi máy chủ.',...(error.code?{code:error.code}:{})});
@@ -183,7 +208,7 @@ async function startLocal() {
     } catch(error){console.error(error);}
     finally{sending=false;}
   },5000);
-  const server=makeServer(db);
+  const server=makeServer(db,{auth:true});
   const port=Number(process.env.PORT ?? 3000);
   server.listen(port,'127.0.0.1',()=>console.log('MiteOko http://127.0.0.1:'+server.address().port));
   const stop=()=>{clearInterval(timer);server.close(()=>db.close());};

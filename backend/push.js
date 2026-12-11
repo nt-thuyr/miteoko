@@ -1,6 +1,7 @@
 import {database} from './database.js';
 import webpush from 'web-push';
-import { InputError, demoUser, currentMinute } from './store.js';
+import { InputError, currentMinute } from './store.js';
+import { currentUser } from './user-context.js';
 
 export async function pushKey(db) {
   db=database(db);
@@ -27,8 +28,9 @@ export async function registerDevice(db, body) {
     throw new InputError('Invalid subscription');
   await db.prepare(`INSERT INTO push_devices(endpoint,user_id,subscription,lang,last_id)
     VALUES (?,?,?,?,(SELECT COALESCE(MAX(id),0) FROM notifications WHERE user_id=?))
-    ON CONFLICT(endpoint) DO UPDATE SET subscription=excluded.subscription,lang=excluded.lang`)
-    .run(endpoint,demoUser,JSON.stringify({endpoint,keys}),body.lang==='ja'?'ja':'vi',demoUser);
+    ON CONFLICT(endpoint) DO UPDATE SET subscription=excluded.subscription,lang=excluded.lang,user_id=excluded.user_id,
+      last_id=CASE WHEN push_devices.user_id=excluded.user_id THEN push_devices.last_id ELSE excluded.last_id END`)
+    .run(endpoint,currentUser(),JSON.stringify({endpoint,keys}),body.lang==='ja'?'ja':'vi',currentUser());
 }
 
 export async function deliverPush(db, send=webpush.sendNotification.bind(webpush), lookbackMinutes=5) {

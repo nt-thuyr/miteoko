@@ -10,6 +10,17 @@ CREATE TABLE IF NOT EXISTS push_devices (
 CREATE TABLE IF NOT EXISTS users (
   id INTEGER PRIMARY KEY, name TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS auth_sessions (
+  token_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users,
+  expires_at INTEGER NOT NULL, kind TEXT NOT NULL CHECK(kind IN ('guest','google'))
+);
+CREATE TABLE IF NOT EXISTS google_accounts (
+  subject TEXT PRIMARY KEY, user_id INTEGER NOT NULL UNIQUE REFERENCES users
+);
+CREATE TABLE IF NOT EXISTS oauth_states (
+  state_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users,
+  verifier TEXT NOT NULL, expires_at INTEGER NOT NULL
+);
 CREATE TABLE IF NOT EXISTS courses (
   id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL REFERENCES users,
   name TEXT NOT NULL, weekday INTEGER NOT NULL CHECK(weekday BETWEEN 0 AND 6),
@@ -51,6 +62,22 @@ CREATE TABLE IF NOT EXISTS user_badges (
   user_id INTEGER REFERENCES users, badge_id INTEGER REFERENCES badges,
   earned_at TEXT NOT NULL, PRIMARY KEY(user_id,badge_id)
 );
+CREATE TABLE IF NOT EXISTS badge_task_completions (
+  task_id INTEGER PRIMARY KEY REFERENCES tasks,
+  user_id INTEGER NOT NULL REFERENCES users,
+  completed_at TEXT NOT NULL, deadline TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS badge_task_completions_user ON badge_task_completions(user_id);
+CREATE TRIGGER IF NOT EXISTS remember_first_task_completion
+AFTER UPDATE OF completed_at ON tasks
+WHEN OLD.completed_at IS NULL AND NEW.completed_at IS NOT NULL BEGIN
+  INSERT INTO badge_task_completions(task_id,user_id,completed_at,deadline)
+  VALUES (NEW.id,NEW.user_id,NEW.completed_at,NEW.deadline)
+  ON CONFLICT(task_id) DO NOTHING;
+END;
+INSERT INTO badge_task_completions(task_id,user_id,completed_at,deadline)
+SELECT id,user_id,completed_at,deadline FROM tasks WHERE completed_at IS NOT NULL
+ON CONFLICT(task_id) DO NOTHING;
 CREATE TABLE IF NOT EXISTS scheduler (
   id INTEGER PRIMARY KEY CHECK(id=1), last_minute INTEGER NOT NULL
 );
