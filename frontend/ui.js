@@ -6,13 +6,16 @@ const copy={
   badgesHint:['Thành tích tốt nhất của bạn, tính theo UTC+7. Mỗi huy hiệu nhận một lần và được giữ lại, không cộng thêm EXP.','ベトナム時間（UTC+7）での最高記録です。各バッジは一度だけ獲得でき、その後も残ります。追加EXPはありません。'],
   badgeLocked:['Chưa mở khóa','未獲得'],badgeEarned:['Nhận ngày {date}','獲得日 {date}'],
   badgeOpened:['Đã mở khóa','獲得済み'],badgeProgress:['Tiến độ','進捗'],
-  badgeUnlocked:['Huy hiệu mới · {names}','バッジ獲得 · {names}'],
+  badgeUnlocked:['Huy hiệu mới','新しいバッジ'],
   badgeLoadError:['Chưa tải được huy hiệu. Hãy thử lại.','バッジを読み込めませんでした。もう一度お試しください。'],
   badgeLoading:['Đang tải huy hiệu…','バッジを読み込み中…'],
   retry:['Thử lại','再試行'],
   googleLogin:['Đăng nhập','ログイン'],
   googleLogout:['Đăng xuất','ログアウト'],
-  guest:['Khách','ゲスト'],on:['Bật','オン'],off:['Tắt','オフ'],language:['Ngôn ngữ','言語'],languageVi:['Tiếng Việt','ベトナム語'],languageJa:['Tiếng Nhật','日本語'],
+  guest:['Khách','ゲスト'],switchLanguage:['Đổi ngôn ngữ sang tiếng Nhật','ベトナム語に切り替える'],
+  hourFormat:['Định dạng giờ','時刻表示'],
+  targetLanguage:['Tiếng Nhật','ベトナム語'],
+  backToLanding:['Về trang giới thiệu','紹介ページに戻る'],
   accountSaved:['Đã đồng bộ với tài khoản Google','Googleアカウントと同期中'],
   googleUnavailable:['Đăng nhập Google chưa được cấu hình trên máy chủ.','サーバーでGoogleログインが設定されていません。'],
   googleError:['Không thể đăng nhập Google. Vui lòng thử lại.','Googleでログインできませんでした。もう一度お試しください。'],
@@ -41,6 +44,7 @@ const copy={
   pastWeeks:['Nhật ký các tuần trước','過去の週の記録'],firstWeek:['Tuần đầu tiên của bạn sẽ được lưu ở đây khi sang tuần mới.','来週になると、今週の記録がここに残ります。'],
   noEffort:['Hoàn thành một nhiệm vụ hoặc xác nhận thông báo để ghi dấu ngày đầu tiên.','タスクを完了するか通知を確認して、最初の活動日を記録しましょう。'],
   clearDone:['Dọn việc đã xong','完了分を片付ける'],clearConfirm:['Dọn các nhiệm vụ đã hoàn thành? EXP và lịch sử vẫn được giữ.','完了したタスクを片付けますか？EXPと履歴は保存されます。'],
+  overdueTasks:['Nhiệm vụ quá hạn','期限切れのタスク'],
   removeTask:['Xóa nhiệm vụ','タスクを削除'],removeConfirm:['Xóa nhiệm vụ khỏi danh sách?','一覧からタスクを削除しますか？'],
   late:['Quá hạn','期限切れ'],dueSoon:['Đến hạn trong 24 giờ','24時間以内に締切'],reviewTask:['Xem nhiệm vụ','タスクを見る'],
   inboxEmpty:['Tạo lịch kiểm tra Teams/Slack để nhận lời nhắc đầu tiên.','TeamsやSlackを確認する予定を追加しましょう。'],
@@ -49,7 +53,7 @@ const copy={
   missionNav:['Nhiệm vụ','タスク'],growthNav:['Thành tựu','実績'],editTask:['Sửa nhiệm vụ','タスクを編集'],
   quickHint:['Tên nhiệm vụ','タスク名'],noDeadline:['Không có hạn','期限なし'],levelProgress:['Tiến độ lên cấp','次のレベルまでの進捗'],
   weekHistory:['Cấp độ theo tuần','週ごとのレベル'],weekOf:['Tuần bắt đầu','週の開始日'],level:['Cấp','レベル'],
-  toNext:['EXP đến cấp','EXPでレベル'],options:['Tùy chỉnh','詳細設定'],finished:['đã xong','完了'],
+  toNext:['EXP đến cấp','EXPでレベル'],options:['Tùy chỉnh','詳細設定'],
   earned:['Hoàn thành!','完了！'],revoked:['Đã mở lại nhiệm vụ.','未完了に戻しました。'],
   finishTask:['Đánh dấu hoàn thành','完了にする'],reopenTask:['Đánh dấu chưa hoàn thành','未完了に戻す'],
   totalExp:['Tổng EXP','累計EXP'],
@@ -63,21 +67,48 @@ const copy={
   courseServerError:['Server không lưu được dữ liệu (500). Kiểm tra nhật ký lỗi của server rồi thử lại.','サーバーで保存できませんでした（500）。サーバーのエラーログを確認して再試行してください。'],
 
   timetable:['Thời khóa biểu','時間割'],timetableHint:['Quản lý môn học để đặt lịch nhắc theo thời khóa biểu. Giờ Việt Nam (UTC+7).','時間割の科目を管理して、リマインダーに使えます。ベトナム時間（UTC+7）。'],
+  importCourses:['Nhập từ QLĐT','学務ポータルから取り込む'],
+  importPaste:['Sao chép cả trang Chi tiết của QLĐT rồi dán vào đây','学務ポータルの詳細ページを全選択して貼り付け'],
+  importWeek:['Tuần học','授業週'],
+  importMonday:['Ngày thứ Hai của tuần đó','その週の月曜日'],
+  importHint:['Dùng số tuần trên QLĐT và ngày thứ Hai tương ứng. Lịch nhập chỉ dùng các tuần học gốc.','学務ポータルの週番号と、その週の月曜日を指定してください。休講や振替などの個別変更は取り込みません。'],
+  importSave:['Lưu lịch đã chọn','選択した授業を保存'],
+  importBadMonday:['Chọn một ngày thứ Hai để đối chiếu số tuần.','週番号に対応する月曜日を選択してください。'],
+  importBadWeek:['Tuần học phải là số nguyên từ 1 đến 52.','授業週は1から52までの整数です。'],
+  importAnchorToSave:['Chọn ngày thứ Hai tương ứng để lưu các buổi đã nhận diện.','取り込む授業を保存するには、対応する月曜日を選んでください。'],
+  importEmpty:['Chưa đọc được buổi học nào. Hãy sao chép bảng ở mục Chi tiết trên QLĐT.','授業を読み取れません。学務ポータルの詳細画面から表をコピーしてください。'],
+  importSize:['Mỗi lần nhập tối đa 60 buổi học.','一度に60件まで取り込めます。'],
+  importFound:['Đọc được {n} buổi học','{n}件の授業を読み取りました'],
+  importMissing:['Bỏ qua {n} dòng thiếu thông tin','情報が足りない{n}件を除外しました'],
+  importSkipped:['Xem dòng bị bỏ qua','除外された行を見る'],
+  importMissingName:['Thiếu tên môn','科目名なし'],
+  importMissingSchedule:['Chưa có lịch học','授業日時なし'],
+  importMissingDay:['Thiếu thứ trong tuần','曜日なし'],
+  importMissingWeeks:['Thiếu hoặc sai tuần học','授業週が未記入または無効'],
+  importMissingTime:['Thiếu hoặc sai giờ học','時刻が未記入または無効'],
+  importWeeks:['Tuần {weeks}','第{weeks}週'],
+  importDuplicate:['Đã có trong lịch','登録済み'],
+  importOverlap:['Trùng giờ học','時間が重複'],
+  importSaved:['Đã nhập {n} buổi học','{n}件の授業を取り込みました'],
+  importNotChanged:['Các buổi đã chọn đều có trong lịch','選択した授業はすでに登録されています'],
+  previousScheduleWeek:['Tuần trước','前の週'],
+  nextScheduleWeek:['Tuần sau','次の週'],
+  emptyScheduleWeek:['Không có tiết trong tuần đã chọn.','この週に授業はありません。'],
   addCourse:['Thêm môn học','科目を追加'],editCourse:['Sửa môn học','科目を編集'],removeCourse:['Xóa môn học','科目を削除'],
   weekday:['Thứ','曜日'],starts:['Giờ bắt đầu','開始時刻'],ends:['Giờ kết thúc','終了時刻'],saveCourse:['Lưu','科目を保存'],
-  noCourses:['Chưa có môn học. Chọn + để thêm vào thời khóa biểu.','科目がありません。＋から追加してください。'],noClasses:['Không có môn học','授業なし'],
+  noCourses:['Chưa có môn học. Chọn + để thêm vào thời khóa biểu.','科目がありません。＋から追加してください。'],
   courseInvalid:['Nhập tên môn học và giờ kết thúc sau giờ bắt đầu.','科目名を入力し、終了時刻を開始時刻より後にしてください。'],
   courseDelete:['Xóa môn học này? Các lịch nhắc gắn với môn học cũng sẽ bị xóa.','この科目を削除しますか？関連するリマインダーも削除されます。'],
   courseSaved:['Đã lưu môn học.','科目を保存しました。'],courseRemoved:['Đã xóa môn học và lịch nhắc liên quan.','科目と関連するリマインダーを削除しました。'],
   courseFailed:['Chưa xác nhận được thay đổi. Kiểm tra kết nối và tải lại danh sách trước khi thử lại để tránh tạo trùng.','変更を確認できませんでした。重複を避けるため、接続を確認して一覧を再読み込みしてから再試行してください。'],
   courseTooLarge:['Dữ liệu quá dài (413). Rút ngắn tên môn học rồi thử lại.','データが大きすぎます（413）。科目名を短くして再試行してください。'],
 
-  dark:['Chế độ tối','ダークモード'],
+  dark:['Chế độ tối','ダークモード'],light:['Chế độ sáng','ライトモード'],
   purpose:['MiteOko giúp bạn xây dựng thói quen kiểm tra các kênh thông tin liên lạc. Cài ứng dụng lên màn hình chính và bật thông báo theo hướng dẫn bên dưới để nhận lời nhắc của bạn.','MiteOkoは、連絡用のチャンネルを確認する習慣づくりをサポートします。以下の手順でアプリをホーム画面に追加し、通知をオンにすると、設定したリマインダーが届きます。'],
   heading:['Lịch nhắc','リマインダー'], next:['Lần nhắc tiếp theo','次のリマインダー'],saved:['Lịch đã thiết lập','設定した予定'],
   inbox:['Thông báo','お知らせ'],add:['Thêm lịch','予定を追加'],edit:['Sửa lịch','予定を編集'],remove:['Xóa lịch','予定を削除'],
   guide:['Hướng dẫn','使い方'],install:['Cài MiteOko','MiteOkoをインストール'],installSub:['Thêm ứng dụng vào màn hình chính.','ホーム画面に追加できます。'],
-  enable:['Bật thông báo','通知をオンにする'],enabled:['Đã bật thông báo','通知はオンです'],cancel:['Hủy','キャンセル'],close:['Đóng','閉じる'],
+  enable:['Bật thông báo đẩy','プッシュ通知をオンにする'],enabled:['Đã bật thông báo đẩy','プッシュ通知をオンにしました'],cancel:['Hủy','キャンセル'],close:['Đóng','閉じる'],
   kind:['Lặp lại','繰り返し'],daily:['Hằng ngày','毎日'],weekly:['Hằng tuần','毎週'],byCourse:['Theo thời khóa biểu','時間割に合わせる'],
   days:['Ngày nhắc','曜日'],subject:['Môn học','科目'],time:['Giờ nhắc (UTC+7)','通知時刻（UTC+7）'],save:['Lưu lịch','保存'],
   noNext:['Chưa đặt giờ','未設定'],nextHint:['Chọn dấu + để đặt giờ kiểm tra Teams và Slack.','＋からTeamsやSlackの確認時刻を設定しましょう。'],
@@ -85,16 +116,25 @@ const copy={
   dayError:['Chọn ít nhất một ngày.','曜日を1つ以上選んでください。'],failed:['Không tải được dữ liệu. Hãy thử lại.','読み込みに失敗しました。もう一度お試しください。'],
   deleted:['Xóa lịch này?','この予定を削除しますか？'],installGuide:['iPhone: mở bằng Safari, chọn Chia sẻ rồi Thêm vào màn hình chính.','iPhone：Safariの共有メニューで「ホーム画面に追加」を選びます。'],
   android:['Android: mở menu trình duyệt, chọn Cài đặt ứng dụng hoặc Thêm vào màn hình chính.','Android：ブラウザのメニューで「アプリをインストール」または「ホーム画面に追加」を選びます。'],
-  pushHelp:['Mở app, chạm chuông và cho phép thông báo. Trên iPhone cần iOS 16.4 trở lên và mở app từ màn hình chính.','アプリを開き、ベルをタップして通知を許可します。iPhoneではiOS 16.4以降でホーム画面から開いてください。'],
+  pushHelp:['Trong menu tài khoản, chọn Bật thông báo đẩy và cấp quyền. Trên iPhone cần iOS 16.4 trở lên và mở app từ màn hình chính.','アカウントメニューからプッシュ通知をオンにしてください。iPhoneではiOS 16.4以降でホーム画面から開いてください。'],
+  disablePush:['Tắt thông báo đẩy','プッシュ通知をオフにする'],
+  pushDisabled:['Đã tắt thông báo đẩy','プッシュ通知をオフにしました'],
+  pushDisableFailed:['Chưa tắt được thông báo đẩy. Hãy thử lại.','プッシュ通知をオフにできませんでした。もう一度お試しください。'],
   usage:['Chạm +, chọn kiểu lặp và giờ, rồi lưu lịch.','＋をタップし、繰り返しと時刻を選んで保存します。'],
   editHelp:['Chạm bút để sửa hoặc thùng rác để xóa một lịch.','鉛筆で編集、ゴミ箱で削除できます。'],
   denied:['Thông báo bị chặn. Hãy cho phép trong cài đặt trình duyệt hoặc thiết bị.','通知がブロックされています。ブラウザまたは端末の設定で許可してください。'],
-  pushFailed:['Chưa bật được thông báo. Kiểm tra kết nối rồi chạm chuông để thử lại.','通知を設定できませんでした。接続を確認してベルから再試行してください。'],
+  pushFailed:['Chưa bật được thông báo đẩy. Kiểm tra kết nối rồi thử lại.','プッシュ通知をオンにできませんでした。接続を確認してもう一度お試しください。'],
   installed:['MiteOko đã được cài đặt','MiteOkoはインストール済みです'],today:['Hôm nay','今日'],tomorrow:['Ngày mai','明日']
 };
 export let lang=localStorage.getItem('miteoko-lang')==='ja'?'ja':'vi';
 export function setLanguage(value){lang=value;localStorage.setItem('miteoko-lang',value);document.documentElement.lang=value;}
 export const t=key=>copy[key][lang==='ja'?1:0];
+export function toggleLanguage(){setLanguage(lang==='vi'?'ja':'vi');}
+export function paintLanguageToggle(button){
+  (button.querySelector('.language-code')??button).textContent=lang==='vi'?'JP':'VN';
+  button.title=t('switchLanguage');
+  button.setAttribute('aria-label',button.title);
+}
 export const day=d=>(lang==='ja'?['日','月','火','水','木','金','土']:['CN','T2','T3','T4','T5','T6','T7'])[d];
 const icons={
   first_connection:'M6 9a9 9 0 0 1 12 0M9 12a5 5 0 0 1 6 0M12 16h.01M12 3v2',
@@ -113,9 +153,13 @@ const icons={
   schedule:'M4 5h16v15H4z M4 10h16 M8 3v4m8-4v4 M8 14h2m4 0h2',
   moon:'M20.5 13A8.5 8.5 0 0 1 11 3.5 8.5 8.5 0 1 0 20.5 13z',
   sun:'M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0 M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5',plus:'M12 5v14M5 12h14',help:'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0 M9 9a3 3 0 1 1 5 2.3c-1.6 1-2 1.6-2 3 M12 17h.01',
+  clock:'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M12 6v6l4 2',
+  logIn:'M14 4h6v16h-6M3 12h12m-4-4 4 4-4 4',
+  logOut:'M10 4H4v16h6m-1-8h12m-4-4 4 4-4 4',
   close:'m6 6 12 12M18 6 6 18',edit:'m15 4 5 5M4 20l5-1L21 7l-5-5L4 14z',remove:'M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7',
   bell:'M4 17h16l-2-3V9a6 6 0 0 0-12 0v5z M10 20a2 2 0 0 0 4 0',phone:'M8 2h8a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM11 18h2',
-  download:'M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4',check:'m4 12 5 5L20 6'};
+  bellOff:'m3 3 18 18M6 9v5l-2 3h13M10 20a2 2 0 0 0 4 0M10 3.3A6 6 0 0 1 18 9v3',
+  download:'M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4',back:'m9 6-6 6 6 6M3 12h18',check:'m4 12 5 5L20 6'};
 export function icon(node,name,label){
   node.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+icons[name]+'"/></svg>';
   if(label){node.title=label;node.setAttribute('aria-label',label);}

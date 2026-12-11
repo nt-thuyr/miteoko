@@ -1,25 +1,34 @@
 <!doctype html>
 <html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#f7f5f1">
-<title>MiteOko</title><link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icon-192.png"><link rel="icon" href="/icon-192.png"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Kiwi+Maru&family=Mochiy+Pop+One&family=Paytone+One&family=Varela+Round&display=swap" rel="stylesheet"><link rel="stylesheet" href="/style.css"></head>
+<title>MiteOko</title><link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icon-192.png"><link rel="icon" href="/icon-192.png"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;700&family=Paytone+One&family=Varela+Round&display=swap" rel="stylesheet"><link rel="stylesheet" href="/style.css"></head>
 <body>
 <header class="app-header"><div class="wrap top">
   <a class="brand" href="#home" aria-label="MiteOko"><img src="/logo.svg" alt="" width="40" height="40"><strong>MiteOko</strong></a>
   <div class="tools">
-    <button id="help" class="icon" data-icon="help" data-label="guide"></button>
-    <button id="install" class="icon" type="button" data-icon="download" data-label="install"></button>
-    <details id="notificationMenu" class="header-menu"><summary id="notificationToggle" class="icon" data-icon="bell" data-label="inbox"></summary><div class="notification-popover"><div class="section-head"><h2 data-t="inbox">Thông báo</h2><button id="notify" class="icon" type="button" data-icon="bell" data-label="enable"></button></div><div id="deadlineAlerts"></div><div id="inbox" aria-live="polite"></div><button id="clearChecked" class="secondary" data-t="clearChecked" hidden></button></div></details>
-    <div class="account-control"><details id="accountMenu" class="header-menu"><summary id="accountAvatar" aria-label="Tài khoản">?</summary><div class="account-popover"><strong id="accountName"></strong><button id="languageToggle" class="menu-action" type="button"><span id="languageFlag" class="menu-flag" aria-hidden="true">🇻🇳</span><span data-t="language">Ngôn ngữ</span><span id="languageState" class="menu-state">Tiếng Việt</span></button><button id="theme" class="menu-action" type="button"><span class="menu-action-icon" aria-hidden="true"></span><span data-t="dark">Chế độ tối</span><span id="themeState" class="menu-state"></span></button><a id="googleLogin" class="menu-action" href="/api/auth/google" data-t="googleLogin" hidden></a><button id="googleLogout" class="menu-action" type="button" data-t="googleLogout" hidden></button></div></details></div>
+    <div class="account-control"><details id="accountMenu" class="header-menu"><summary id="accountAvatar" aria-label="Tài khoản">?</summary><div class="account-popover">
+      <strong id="accountName"></strong>
+      <button id="languageToggle" class="menu-action language-toggle" type="button" aria-label="Đổi ngôn ngữ sang tiếng Nhật"><span class="language-code" aria-hidden="true">JP</span><span data-t="targetLanguage">Tiếng Nhật</span></button>
+      <button id="hourFormat" class="menu-action" type="button"><span class="menu-action-icon" data-icon="clock" aria-hidden="true"></span><span data-t="hourFormat">Định dạng giờ</span><span id="hourFormatValue" class="menu-value">24h</span></button>
+      <button id="theme" class="menu-action" type="button"><span class="menu-action-icon" aria-hidden="true"></span><span class="theme-label">Chế độ tối</span></button>
+      <button id="help" class="menu-action" type="button"><span class="menu-action-icon" data-icon="help" aria-hidden="true"></span><span data-t="guide">Hướng dẫn</span></button>
+      <button id="install" class="menu-action" type="button"><span class="menu-action-icon" data-icon="download" aria-hidden="true"></span><span data-t="install">Cài MiteOko</span></button>
+      <button id="notify" class="menu-action" type="button" disabled><span class="menu-action-icon" data-icon="bell" aria-hidden="true"></span><span id="notifyLabel" data-t="enable">Bật thông báo đẩy</span></button>
+      <a id="googleLogin" class="menu-action" href="/api/auth/google" hidden><span class="menu-action-icon" data-icon="logIn" aria-hidden="true"></span><span data-t="googleLogin">Đăng nhập</span></a>
+      <button id="googleLogout" class="menu-action" type="button" hidden><span class="menu-action-icon" data-icon="logOut" aria-hidden="true"></span><span data-t="googleLogout">Đăng xuất</span></button>
+      <a id="guestLanding" class="menu-action" href="/" hidden><span class="menu-action-icon" data-icon="back" aria-hidden="true"></span><span data-t="backToLanding">Về trang giới thiệu</span></a>
+    </div></details></div>
   </div>
 </div></header>
 <main class="wrap app-main">
 <nav class="views" aria-label="MiteOko">
   <a href="#home" data-label="homeNav"><span data-icon="home" aria-hidden="true"></span></a>
-  <a href="#reminders" data-label="heading"><span data-icon="bell" aria-hidden="true"></span></a>
+  <a href="#reminders" data-label="heading"><span data-icon="schedule" aria-hidden="true"></span></a>
   <a href="#missions" data-label="missionNav"><span data-icon="missions" aria-hidden="true"></span></a>
   <a href="#growth" data-label="growthNav"><span data-icon="growth" aria-hidden="true"></span></a>
 </nav>
 <section id="home" class="view">
-  <div class="intro"><div><span class="eyebrow" id="homeDate"></span><h1 data-t="homeNav">Trang chủ</h1></div><button class="round-add new-task-button" type="button" data-label="newTask" data-icon="plus"></button></div>
+  <div class="intro"><div><span class="eyebrow" id="homeDate"></span><h1 data-t="homeNav">Trang chủ</h1></div></div>
+  <section id="overduePanel" class="panel overdue-panel" aria-labelledby="overdueTitle" hidden><div class="section-head"><h2 id="overdueTitle" data-t="overdueTasks">Nhiệm vụ quá hạn</h2><a id="allOverdue" class="text-link" href="#missions" data-t="seeAll">Xem tất cả</a></div><div id="homeOverdue"></div></section>
   <section class="home-level" aria-label="EXP"><div class="home-level-top"><div><span class="eyebrow" data-t="yourProgress">Tiến độ của bạn</span><strong id="homeLevel">Lv 1</strong></div><span id="homeExp">0 EXP</span></div><progress id="homeLevelBar" max="100" value="0"></progress><a href="#growth" data-t="seeAchievements">Xem thành tựu</a></section>
   <div class="home-grid">
     <section class="panel home-today"><div class="section-head"><h2 data-t="today">Hôm nay</h2><a class="text-link" href="#reminders" data-t="seeAll">Xem tất cả</a></div><div id="todayReminders"></div></section>
@@ -33,32 +42,60 @@
     <section class="next-card"><div><span class="eyebrow" data-t="next">Lần nhắc tiếp theo</span><p id="nextTime">…</p><p id="nextDesc"></p></div><div class="clock" aria-hidden="true"><i></i><b></b></div></section>
   <section class="panel reminder-list"><div class="section-head"><h2 data-t="saved">Lịch đã thiết lập</h2><button id="add" data-icon="plus" data-label="add" class="icon primary"></button></div><div id="list"></div></section>
   </div>
-  <div id="schedulePanel" role="tabpanel" aria-labelledby="scheduleTab" hidden><section class="panel timetable" aria-labelledby="timetableTitle"><div class="section-head"><h2 id="timetableTitle" data-t="timetable">Thời khóa biểu</h2><button id="addCourse" class="icon primary" data-icon="plus" data-label="addCourse"></button></div><p id="courseStatus" role="status"></p><div id="courseList"></div></section></div>
+  <div id="schedulePanel" role="tabpanel" aria-labelledby="scheduleTab" hidden>
+    <section class="panel timetable" aria-labelledby="timetableTitle">
+      <div class="section-head"><h2 id="timetableTitle" data-t="timetable">Thời khóa biểu</h2><div class="actions timetable-actions"><button id="importCourses" class="text-action" type="button" data-t="importCourses">Nhập từ QLĐT</button><button id="addCourse" class="icon primary" type="button" data-icon="plus" data-label="addCourse"></button></div></div>
+      <div id="scheduleWeeks" class="schedule-weeks" hidden><button id="previousScheduleWeek" class="secondary" type="button" data-label="previousScheduleWeek">‹</button><span id="scheduleWeekLabel" aria-live="polite"></span><button id="nextScheduleWeek" class="secondary" type="button" data-label="nextScheduleWeek">›</button></div>
+      <div id="courseList"></div>
+    </section>
+  </div>
 </section>
 <section id="missions" class="view" hidden>
-  <div class="intro"><div><span class="eyebrow" data-t="keepMoving">Từng việc một</span><h1 data-t="missionNav">Nhiệm vụ</h1></div><div class="intro-actions"><span id="missionCount" class="score"></span><button class="round-add new-task-button" type="button" data-icon="plus" data-label="newTask"></button></div></div>
+  <div class="intro"><div><span class="eyebrow" data-t="keepMoving">Từng việc một</span><h1 data-t="missionNav">Nhiệm vụ</h1></div><button class="round-add new-task-button" type="button" data-icon="plus" data-label="newTask"></button></div>
   <section class="panel mission-list"><div class="section-head"><div><h2 data-t="tasks">Danh sách nhiệm vụ</h2><span id="taskVisibleCount" class="section-meta"></span></div><button class="icon exp-help" type="button" data-icon="help" data-label="expRules"></button></div>
     <div class="task-filters">
       <div class="task-filter-control"><button id="taskTimeToggle" class="task-filter-trigger" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="taskTimeMenu"><span data-t="filterTime">Thời gian</span><strong id="taskTimeValue">Tất cả</strong></button><div id="taskTimeMenu" class="task-filter-popover" hidden><div id="taskTimeChoices" class="task-filter-choices task-date-filters" role="group" data-label="filterDate"><button type="button" class="date-filter is-active" data-date-filter="all" data-t="filterAll" aria-pressed="true">Tất cả</button><button type="button" class="date-filter" data-date-filter="today" data-t="today" aria-pressed="false">Hôm nay</button><button type="button" class="date-filter" data-date-filter="week" data-t="filterThisWeek" aria-pressed="false">Tuần này</button><button type="button" class="date-filter" data-date-filter="custom" data-t="customRange" aria-pressed="false">Khoảng thời gian tự chọn</button></div><div id="taskCustomRange" class="task-custom-range" hidden><button id="taskRangeBack" type="button" class="task-range-back" data-t="backToTimeChoices">← Chọn thời gian khác</button><label><span data-t="rangeStart">Từ ngày</span><input id="taskRangeStart" type="date"></label><label><span data-t="rangeEnd">Đến ngày</span><input id="taskRangeEnd" type="date"></label><p id="taskRangeError" role="alert"></p><button id="applyTaskRange" type="button" class="save" data-t="applyFilter">Áp dụng</button></div></div></div>
       <div class="task-filter-control"><button id="taskStatusToggle" class="task-filter-trigger" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="taskStatusMenu"><span data-t="filterStatus">Trạng thái</span><strong id="taskStatusValue">Tất cả</strong></button><div id="taskStatusMenu" class="task-filter-popover" hidden><div class="task-filter-choices task-status-filters" role="group" data-label="filterTasks"><button type="button" class="filter is-active" data-filter="all" data-t="filterAll" aria-pressed="true">Tất cả</button><button type="button" class="filter" data-filter="pending" data-t="pending" aria-pressed="false">Chưa hoàn thành</button><button type="button" class="filter" data-filter="completed" data-t="completed" aria-pressed="false">Đã hoàn thành</button><button type="button" class="filter" data-filter="late" data-t="late" aria-pressed="false">Quá hạn</button></div></div></div>
     </div>
     <div id="tasks"></div><nav id="taskPagination" class="task-pagination" data-label="pages" hidden><button id="taskPrev" type="button" class="secondary" data-t="previousPage">Trước</button><span id="taskPageInfo" aria-live="polite"></span><button id="taskNext" type="button" class="secondary" data-t="nextPage">Sau</button></nav></section>
-  <p role="status" class="reward" id="taskFeedback"></p>
 </section>
 <section id="growth" class="view" hidden>
   <div class="intro"><div><span class="eyebrow" data-t="yourJourney">Hành trình của bạn</span><h1 data-t="growthNav">Thành tựu</h1></div></div>
   <div class="level-card"><div class="level-seal" aria-hidden="true">Lv<strong id="sealLevel">…</strong></div><div><h2 data-t="totalExp">Tổng EXP</h2><strong class="exp-score"><output id="expTotal">…</output> EXP</strong><progress id="levelBar" max="100" value="0" data-label="levelProgress"></progress><p id="levelCaption"></p></div></div>
-  <section class="panel effort"><div class="section-head"><h2 data-t="activityTitle"></h2><span id="weekSummary" class="section-meta"></span></div><div class="activity-layout"><div><div id="activityGrid" class="activity-grid"></div><div class="activity-key"><span data-t="activityKey"></span><i data-count="0">0</i><i data-count="1">1</i><i data-count="2">2</i><i data-count="3">3</i><i data-count="4">4+</i></div></div><div class="day-panel"><div id="activityDetail" role="status" aria-atomic="true"></div><button class="text-action exp-help" data-t="expRules"></button></div></div></section>
+  <section class="panel effort"><div class="section-head"><h2 data-t="activityTitle"></h2><span id="weekSummary" class="section-meta"></span></div><div class="activity-layout"><div><div id="activityGrid" class="activity-grid"></div><div class="activity-key"><span data-t="activityKey"></span><i data-count="0">0</i><i data-count="1">1</i><i data-count="2">2</i><i data-count="3">3</i><i data-count="4">4+</i></div></div><div class="day-panel"><div id="activityDetail" role="status" aria-atomic="true"></div><button class="icon exp-help" type="button" data-icon="help" data-label="expRules"></button></div></div></section>
   <section class="panel badge-collection" aria-labelledby="badgesTitle"><div class="section-head"><h2 id="badgesTitle" data-t="badgesTitle"></h2><span id="badgesCount" class="badge-count"></span></div><p id="badgesStatus" role="status" data-t="badgeLoading"></p><button id="retryBadges" class="text-action" type="button" data-t="retry" hidden></button><ul id="badges" class="badge-list"></ul></section>
 </section>
-<p id="status" role="status"></p><div role="status" aria-atomic="true"><a id="badgeNotice" class="badge-notice" href="#growth" hidden></a></div>
+<button id="homeAdd" class="round-add new-task-button" type="button" aria-label="Tạo nhiệm vụ" data-label="newTask" data-icon="plus" hidden></button>
 </main>
+<div class="notice-stack">
+  <div id="checkReward" class="toast exp-notice" role="status" aria-atomic="true"><strong></strong><span></span></div>
+  <div role="status" aria-atomic="true"><a id="badgeNotice" class="toast badge-notice" href="#growth" hidden><span class="badge-notice-icon" aria-hidden="true"></span><span><small data-t="badgeUnlocked">Huy hiệu mới</small><strong id="badgeNoticeText"></strong></span></a></div>
+  <p id="status" class="toast" role="status"></p>
+</div>
 <dialog id="taskEditor" aria-labelledby="taskHeading"><form id="taskForm"><div class="section-head"><h2 id="taskHeading" data-t="editTask"></h2><button id="cancelTask" class="icon" type="button" data-icon="close" data-label="cancel"></button></div>
 <label><span data-t="taskTitle"></span><input id="taskTitle" required maxlength="200"></label>
 <label><span data-t="deadline"></span><input id="taskDeadline" type="date"></label><label><span data-t="deadlineTime"></span><input id="taskDeadlineTime" type="text" class="clock-input" inputmode="numeric" pattern="([01][0-9]|2[0-3]):[0-5][0-9]" maxlength="5" placeholder="HH:mm"></label>
 <label><span data-t="optionalCourse"></span><select id="taskCourse"></select></label>
 <label><span data-t="note"></span><textarea id="taskNote" maxlength="4000"></textarea></label>
 <p id="taskError" role="alert"></p><button id="saveTask" class="save" data-t="saveTask"></button></form></dialog>
+<dialog id="importDialog" aria-labelledby="importTitle">
+  <form id="importForm">
+    <div class="section-head"><h2 id="importTitle" data-t="importCourses">Nhập từ QLĐT</h2><button id="closeImport" class="icon" type="button" data-icon="close" data-label="close"></button></div>
+    <label><span data-t="importPaste">Dán thời khóa biểu từ mục Chi tiết</span><textarea id="importText" rows="5" maxlength="250000" spellcheck="false" autocomplete="off" required></textarea></label>
+    <div class="form-grid import-anchor">
+      <label><span data-t="importWeek">Tuần học</span><input id="importWeek" type="number" min="1" max="52" value="1" required></label>
+      <label><span data-t="importMonday">Ngày thứ Hai của tuần đó</span><input id="importMonday" type="date" required></label>
+    </div>
+    <p class="import-hint" data-t="importHint">Dùng số tuần trên QLĐT và ngày thứ Hai tương ứng. Lịch nhập chỉ dùng các tuần học gốc.</p>
+  </form>
+  <p id="importError" role="alert"></p>
+  <div id="importPreview" hidden>
+    <p id="importSummary" role="status"></p>
+    <details id="importSkipped" hidden><summary data-t="importSkipped">Xem dòng bị bỏ qua</summary><ul id="importSkippedRows"></ul></details>
+    <div id="importRows"></div>
+    <button id="saveImport" class="save" type="button" data-t="importSave">Lưu lịch đã chọn</button>
+  </div>
+</dialog>
 <dialog id="courseEditor" aria-labelledby="courseTitle"><form id="courseForm" aria-labelledby="courseTitle">
 <div class="section-head"><h2 id="courseTitle"></h2><button id="closeCourse" type="button" class="icon" data-icon="close" data-label="close"></button></div>
 <label><span data-t="subject"></span><input id="courseName" type="text" required maxlength="120" autocomplete="off"></label>
@@ -83,11 +120,11 @@
 <p id="alertMessage"></p><p id="alertError" role="status"></p>
 <button id="alertCheck" class="save" data-t="checkNotification"></button><button id="alertLater" class="secondary" data-t="alertLater"></button>
 </dialog>
-<div id="checkReward" class="check-reward" role="status" aria-atomic="true"><strong></strong><span></span></div>
-<dialog id="levelUpDialog" aria-labelledby="levelUpTitle" aria-describedby="levelReward"><div class="burst" aria-hidden="true">✦</div><h2 id="levelUpTitle" data-t="levelUp"></h2><p id="newLevel"></p><p id="levelReward"></p><button id="continuePlay" class="save" data-t="continuePlay" autofocus></button></dialog>
+<dialog id="levelUpDialog" aria-labelledby="levelUpTitle" aria-describedby="levelReward"><div class="level-celebration" aria-hidden="true"><div class="disco-ball"></div></div><h2 id="levelUpTitle" data-t="levelUp"></h2><p id="newLevel"></p><p id="levelReward"></p><button id="continuePlay" class="save" data-t="continuePlay" autofocus></button></dialog>
 <dialog id="guide" aria-labelledby="guideTitle"><div class="section-head"><h2 id="guideTitle"></h2><button class="icon" id="closeGuide" data-icon="close" data-label="close"></button></div><div id="steps"></div></dialog>
 <dialog id="actionDialog" aria-labelledby="actionTitle" aria-describedby="actionMessage">
 <form method="dialog"><h2 id="actionTitle"></h2><p id="actionMessage"></p>
-<div class="form-actions"><button id="actionCancel" type="button" class="secondary" data-t="cancel"></button><button class="save danger" value="confirmed" data-t="confirmAction" autofocus></button></div></form></dialog>
+<div class="form-actions"><button id="actionCancel" type="button" class="secondary" data-t="cancel" autofocus></button><button class="save danger" value="confirmed" data-t="confirmAction"></button></div></form></dialog>
 <dialog id="badgeDialog" aria-labelledby="badgeDialogTitle" aria-describedby="badgeDialogDescription"><div class="badge-dialog-head"><span id="badgeDialogState"></span><button id="closeBadgeDialog" type="button" class="icon" data-icon="close" data-label="close"></button></div><div class="badge-dialog-art"><span id="badgeDialogIcon" class="badge-dialog-icon"></span></div><h2 id="badgeDialogTitle"></h2><p id="badgeDialogDescription"></p><div id="badgeDialogProgress" class="badge-dialog-progress"><div><span data-t="badgeProgress"></span><strong id="badgeDialogCount"></strong></div><progress id="badgeDialogBar" max="1" value="0"></progress></div><p id="badgeDialogDate"></p></dialog>
+<canvas id="fireworks" popover="manual" aria-hidden="true" hidden></canvas>
 <script type="module" src="/app.js"></script></body></html>

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {openStore} from '../backend/store.js';
 import {makeServer} from '../backend/server.js';
 import {saveTask} from '../backend/tasks.js';
+import {request} from './helpers/request.js';
 
 test('Nhiệm vụ: tối thiểu hai trường, kiểm tra dữ liệu và giữ trạng thái khi sửa',async ()=>{
   const db=openStore(':memory:');
@@ -39,4 +40,18 @@ test('HTTP task CRUD',async t=>{
   assert.equal((await (await api('tasks/'+quickId)).json()).deadline,null);
   assert.equal((await api('tasks/'+id,'PUT',{title:'Xóa hạn',deadline:null})).status,200);
   assert.equal((await (await api('tasks/'+id)).json()).deadline,null);
+});
+
+test('Bulk task deletion archives the entire current account and preserves earned EXP',async t=>{
+  const db=openStore(':memory:');t.after(()=>db.close());
+  const server=makeServer(db);
+  const {id}=await (await request(server,'/api/tasks','POST',{title:'Completed'})).json();
+  await request(server,'/api/tasks/'+id,'PATCH',{status:'completed'});
+  await request(server,'/api/tasks','POST',{title:'Pending'});
+  db.exec("INSERT INTO users VALUES(2,'Other'); INSERT INTO tasks(user_id,title,deadline) VALUES(2,'Private','')");
+  assert.deepEqual(await (await request(server,'/api/tasks','DELETE')).json(),{cleared:2});
+  assert.deepEqual(await (await request(server,'/api/tasks')).json(),[]);
+  assert.deepEqual(await (await request(server,'/api/tasks','DELETE')).json(),{cleared:0});
+  assert.equal((await (await request(server,'/api/levels')).json()).total_exp,10);
+  assert.equal(db.prepare('SELECT archived_at FROM tasks WHERE user_id=2').get().archived_at,null);
 });

@@ -47,7 +47,7 @@ test('HTTP phục vụ frontend, TKB mẫu, CRUD và kiểm tra đầu vào',asy
   assert.match(app,/Lịch đã thiết lập/);
   assert.match(app,/id="accountAvatar"/);
   assert.doesNotMatch(app,/class="install"/);
-  for(const path of ['/app.js','/landing.js','/landing.css','/style.css']) assert.equal((await api(path)).status,200);
+  for(const path of ['/app.js','/landing.js','/theme.js','/celebration.js','/course-calendar.js','/timetable-import.js','/landing.css','/style.css']) assert.equal((await api(path)).status,200);
   assert.equal((await (await api('/api/courses')).json()).length,5);
   const path='/api/reminders';
   for(const body of [{kind:'weekly',time:'09:00',days:[]},{kind:'invalid',time:'12:00'},

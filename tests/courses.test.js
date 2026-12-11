@@ -5,8 +5,9 @@ import {join} from 'node:path';
 import {request} from './helpers/request.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {openStore,saveCourse,saveReminder,dispatchDue} from '../backend/store.js';
+import {openStore,saveCourse,saveReminder,saveTimetableReminders,dispatchDue} from '../backend/store.js';
 import {makeServer} from '../backend/server.js';
+import {parseTimetable} from '../frontend/timetable-import.js';
 
 test('Course HTTP CRUD, validation, ownership and dependent data',async t=>{
   const db=openStore(':memory:');const server=makeServer(db);
@@ -136,4 +137,100 @@ test('Stale updates and deletes cannot overwrite or remove newer data',async t=>
   assert.equal((await request(server,path,'DELETE',{})).status,400);
   assert.equal((await request(server,path,'DELETE',{version:2})).status,200);
   assert.equal((await request(server,path,'PUT',{...body,version:2})).status,404);
+});
+
+test('QLĐT copy-all text reads sparse and ranged weeks and skips one-off changes',()=>{
+  const plain=`Trang chủ
+Học phần
+1
+Phòng thí nghiệm
+  123456 - XX1234 (BT)
+Offline
+Sáng T2, Tuần: 1, 3, 5
+Tiết 1 - 2 [07:00 - 08:30]
+Chiều T6, Tuần: 2-4, 6
+Tiết 3 [14:10 - 15:00]
+Thay đổi:
+Chiều T3, Tuần: 6
+Tiết 3 [14:10 - 15:00]
+2
+Đồ án
+123457 - XX1235 (DA)
+Offline
+3
+Đại số
+123458 - XX1236 (LT)
+Chiều T2, Tuần: 2-3
+Tiết 2 - 3 [13:25 - 14:55]
+`;
+  assert.deepEqual(parseTimetable(plain),{skipped:[{name:'Đồ án',reason:'importMissingSchedule'}],slots:[
+    {name:'Phòng thí nghiệm',weekday:1,starts:'07:00',ends:'08:30',weeks:[1,3,5]},
+    {name:'Đại số',weekday:1,starts:'13:25',ends:'14:55',weeks:[2,3]},
+    {name:'Phòng thí nghiệm',weekday:5,starts:'14:10',ends:'15:00',weeks:[2,3,4,6]}
+  ]});
+});
+
+test('QLĐT paste isolates tabular records and reports incomplete slots without borrowing adjacent values',()=>{
+  const copyAll=[
+    'Trang chủ','en','vi','1','Liên hệ',
+    'STT\tHọc phần\tLịch học',
+    '1\tLớp A\t123456 - XX1234 (LT)',
+    'T2, Tuần: 1,3','[08:00 - 09:00]',
+    'Chiều T3, Tuần: 2','Tiết 3',
+    'Sáng, Tuần: 4','Tiết 2 [09:00 - 09:50]',
+    '2\tTối ưu hóa','Chiều T4, Tuần: 2','Tiết 3 [14:10 - 15:00]',
+    '3\tLớp C\t123457 - XX1235 (BT)','T5 [10:15 - 11:45]',
+    '4\t123458 - XX1236','T6, Tuần: 1','Tiết 2 [09:00 - 09:50]',
+    'Liên kết nhanh','T7, Tuần: 1','[08:30 - 09:00]','Copyright © 2026'
+  ].join('\n');
+  assert.deepEqual(parseTimetable(copyAll),{
+    slots:[
+      {name:'Lớp A',weekday:1,starts:'08:00',ends:'09:00',weeks:[1,3]},
+      {name:'Tối ưu hóa',weekday:3,starts:'14:10',ends:'15:00',weeks:[2]}
+    ],
+    skipped:[
+      {name:'Lớp A',reason:'importMissingTime'},
+      {name:'Lớp A',reason:'importMissingDay'},
+      {name:'Lớp C',reason:'importMissingWeeks'},
+      {name:'',reason:'importMissingName'}
+    ]
+  });
+});
+
+test('Timetable import is atomic, idempotent and allows shared hours in disjoint weeks',async t=>{
+  const db=openStore(':memory:');t.after(()=>db.close());
+  const server=makeServer(db);
+  const api=courses=>request(server,'/api/courses/import','POST',{courses});
+  const first={name:'Odd weeks',weekday:1,starts:'00:30',ends:'01:00',week_starts:['2026-09-28','2026-09-14']};
+  const second={...first,name:'Even weeks',week_starts:['2026-09-21']};
+  const saved=await api([first,second]);
+  assert.equal(saved.status,201);
+  assert.deepEqual(await saved.json(),{added:2,duplicates:0});
+  assert.deepEqual(await (await api([first,second])).json(),{added:0,duplicates:2});
+  assert.equal((await api([{...first,week_starts:['2026-09-15']}])).status,400);
+  assert.equal((await api([{...first,name:'Rolled back',weekday:6},{...first,name:'Conflicting weeks'}])).status,409);
+  const courses=await (await request(server,'/api/courses')).json();
+  assert.ok(!courses.some(course=>course.name==='Rolled back'));
+  const odd=courses.find(course=>course.name===first.name);
+  assert.deepEqual(odd.week_starts,['2026-09-14','2026-09-28']);
+  assert.equal((await request(server,'/api/courses/'+odd.id,'PUT',{...first,version:odd.version})).status,200);
+  assert.deepEqual((await (await request(server,'/api/courses/'+odd.id)).json()).week_starts,odd.week_starts);
+  assert.ok(!('week_starts' in courses.find(course=>course.id===1)));
+});
+
+test('Course reminders skip inactive weeks and use the class week across Sunday midnight',async t=>{
+  const db=openStore(':memory:');t.after(()=>db.close());
+  const response=await request(makeServer(db),'/api/courses/import','POST',{courses:[
+    {name:'Early Monday',weekday:1,starts:'00:30',ends:'01:15',week_starts:['2026-09-14','2026-09-28']}
+  ]});
+  assert.equal(response.status,201);
+  const {id}=db.prepare("SELECT id FROM courses WHERE name='Early Monday'").get();
+  const sunday=Date.parse('2026-09-13T23:30:00+07:00')/60000;
+  db.prepare('UPDATE scheduler SET last_minute=?').run(sunday-1);
+  await saveTimetableReminders(db,{course_ids:[id],minutes_before:60},sunday-1);
+  await saveReminder(db,null,{kind:'course',time:'00:15',course_id:id},sunday-1);
+  for(const minutes of [0,45,7*1440,7*1440+45,14*1440,14*1440+45])
+    await dispatchDue(db,sunday+minutes);
+  assert.deepEqual(db.prepare('SELECT due_minute FROM notifications ORDER BY due_minute').all().map(row=>row.due_minute),
+    [sunday,sunday+45,sunday+14*1440,sunday+14*1440+45]);
 });

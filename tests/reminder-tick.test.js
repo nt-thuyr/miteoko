@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import { createClient } from '@libsql/client';
 import api from '../api/miteoko.js';
@@ -54,4 +55,23 @@ test('Turso adds missing reminder columns without losing existing reminders', as
   const response = await request(server, '/api/reminders');
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), [{id: 1, kind: 'daily', time: '09:00', days: [], course_id: null}]);
+});
+
+test('Turso preserves weekly courses when adding term weeks',async t=>{
+  const client=createClient({url:'file::memory:'});t.after(()=>client.close());
+  const oldSchema=readFileSync(new URL('../backend/schema.sql',import.meta.url),'utf8').replace(/^  week_starts TEXT,\r?\n/m,'');
+  await client.executeMultiple(oldSchema+`
+    INSERT INTO users VALUES(1,'Existing');
+    INSERT INTO courses(id,user_id,name,weekday,starts,ends) VALUES(1,1,'Weekly',1,'09:00','10:00');
+  `);
+  const server=makeServer(await initializeRemoteDatabase(client));
+  const imported=await request(server,'/api/courses/import','POST',{courses:[
+    {name:'Term only',weekday:1,starts:'13:00',ends:'14:00',week_starts:['2026-09-14','2026-09-28']}
+  ]});
+  assert.equal(imported.status,201);
+  await initializeRemoteDatabase(client);
+  const [weekly,term]=await (await request(server,'/api/courses')).json();
+  assert.equal(weekly.name,'Weekly');
+  assert.ok(!('week_starts' in weekly));
+  assert.deepEqual(term.week_starts,['2026-09-14','2026-09-28']);
 });

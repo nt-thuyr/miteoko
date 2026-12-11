@@ -3,6 +3,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { currentUser } from './user-context.js';
+import {courseMeetsInWeek,coursesOverlap,dayMs} from '../frontend/course-calendar.js';
 
 export const demoUser = 1;
 export const currentMinute = () => Math.floor(Date.now() / 60000);
@@ -43,6 +44,8 @@ export function openStore(path) {
     db.exec("ALTER TABLE reminders ADD COLUMN group_id TEXT NOT NULL DEFAULT 'legacy'");
   if(!db.prepare('PRAGMA table_info(courses)').all().some(column=>column.name==='version'))
     db.exec('ALTER TABLE courses ADD COLUMN version INTEGER NOT NULL DEFAULT 1');
+  if(!db.prepare('PRAGMA table_info(courses)').all().some(column=>column.name==='week_starts'))
+    db.exec('ALTER TABLE courses ADD COLUMN week_starts TEXT');
   db.exec('BEGIN IMMEDIATE');
   try {
     if (!db.prepare('SELECT id FROM users WHERE id=?').get(demoUser)) {
@@ -80,8 +83,7 @@ export class InputError extends Error {}
 
 const validTime = value => typeof value === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
 
-export async function saveCourse(db, id, body, minute=currentMinute()) {
-  db=database(db);
+function validateCourse(body){
   const {name,weekday,starts,ends} = body ?? {};
   if (typeof name !== 'string' || !name.trim() || name.trim().length > 120)
     throw new InputError('Tên môn học phải có từ 1 đến 120 ký tự.');
@@ -89,13 +91,41 @@ export async function saveCourse(db, id, body, minute=currentMinute()) {
     throw new InputError('Chọn thứ hợp lệ trong tuần.');
   if (!validTime(starts) || !validTime(ends) || ends <= starts)
     throw new InputError('Giờ kết thúc phải sau giờ bắt đầu, theo định dạng HH:mm.');
-  const args = [name.trim(),weekday,starts,ends];
+  return {name:name.trim(),weekday,starts,ends};
+}
+
+function validateWeekStarts(weeks){
+  if(!Array.isArray(weeks)||!weeks.length||weeks.length>52||weeks.some(week=>{
+    if(typeof week!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(week))return true;
+    const date=new Date(week+'T00:00:00Z');
+    return date.getUTCDay()!==1||date.toISOString().slice(0,10)!==week;
+  })) throw new InputError('Chọn các tuần học với ngày thứ Hai hợp lệ.');
+  return [...new Set(weeks)].sort();
+}
+
+export function readCourseWeeks(course){
+  const {week_starts,...fields}=course;
+  return week_starts?{...fields,week_starts:JSON.parse(week_starts)}:fields;
+}
+
+async function checkCourseOverlap(db,course,id){
+  const candidates=await db.prepare('SELECT id,name,weekday,starts,ends,week_starts FROM courses WHERE user_id=? AND weekday=? AND starts<? AND ends>? AND id!=?')
+    .all(currentUser(),course.weekday,course.ends,course.starts,id??-1);
+  return candidates.map(readCourseWeeks).filter(other=>coursesOverlap(course,other));
+}
+
+export async function saveCourse(db, id, body, minute=currentMinute()) {
+  db=database(db);
+  const course=validateCourse(body);
+  const {name,weekday,starts,ends}=course;
+  const args=[name,weekday,starts,ends];
   return db.transaction(async db => {
-    const previous=id===null?null:await db.prepare('SELECT weekday,version FROM courses WHERE user_id=? AND id=?').get(currentUser(),id);
+    const previous=id===null?null:await db.prepare('SELECT weekday,version,week_starts FROM courses WHERE user_id=? AND id=?').get(currentUser(),id);
     if(id!==null&&!previous)return null;
     if(previous)checkVersion(previous,body.version);
-    const overlap=await db.prepare('SELECT id FROM courses WHERE user_id=? AND weekday=? AND starts<? AND ends>? AND id!=?').get(currentUser(),weekday,ends,starts,id??-1);
-    if(overlap)throw conflict('overlap','Giờ học trùng với môn khác trong cùng ngày. Chọn khung giờ khác.');
+    if(previous?.week_starts)course.week_starts=JSON.parse(previous.week_starts);
+    if((await checkCourseOverlap(db,course,id)).length)
+      throw conflict('overlap','Giờ học trùng với môn khác trong cùng ngày. Chọn khung giờ khác.');
     let saved=id;
     if(id===null){
       saved=Number((await db.prepare('INSERT INTO courses(name,weekday,starts,ends,user_id) VALUES (?,?,?,?,?)').run(...args,currentUser())).lastInsertRowid);
@@ -113,6 +143,30 @@ export async function saveCourse(db, id, body, minute=currentMinute()) {
       }
     }
     return saved;
+  });
+}
+
+export async function importCourses(db,body){
+  const entries=body?.courses;
+  if(!Array.isArray(entries)||!entries.length||entries.length>60)
+    throw new InputError('Chọn từ 1 đến 60 buổi học để nhập.');
+  const courses=entries.map(row=>({...validateCourse(row),week_starts:validateWeekStarts(row.week_starts)}));
+  return database(db).transaction(async tx=>{
+    const insert=tx.prepare('INSERT INTO courses(user_id,name,weekday,starts,ends,week_starts) VALUES (?,?,?,?,?,?)');
+    let added=0,duplicates=0;
+    for(const course of courses){
+      const {name,weekday,starts,ends,week_starts}=course;
+      const overlaps=await checkCourseOverlap(tx,course,null);
+      if(overlaps.some(existing=>existing.name===name&&existing.starts===starts&&existing.ends===ends&&
+        JSON.stringify(existing.week_starts)===JSON.stringify(week_starts))){
+        duplicates++;
+        continue;
+      }
+      if(overlaps.length)throw conflict('overlap','Giờ học trùng lịch đã có. Kiểm tra lại các buổi được chọn.');
+      await insert.run(currentUser(),name,weekday,starts,ends,JSON.stringify(week_starts));
+      added++;
+    }
+    return {added,duplicates};
   });
 }
 
@@ -210,7 +264,7 @@ export async function dispatchDue(db, now=currentMinute()) {
   db=database(db);
   return db.transaction(async db => {
     const {last_minute:last} = await db.prepare('SELECT last_minute FROM scheduler WHERE id=1').get();
-    const schedules = await db.prepare('SELECT r.*, c.name,c.weekday,c.starts FROM reminders r LEFT JOIN courses c ON r.course_id=c.id').all();
+    const schedules = (await db.prepare('SELECT r.*, c.name,c.weekday,c.starts,c.week_starts FROM reminders r LEFT JOIN courses c ON r.course_id=c.id').all()).map(readCourseWeeks);
     const insert = db.prepare('INSERT OR IGNORE INTO notifications(user_id,reminder_key,due_minute,message) VALUES (?,?,?,?)');
     // Xét lại phút hiện tại để nhận cả lịch vừa lưu trong phút này.
     for (let minute=Math.max(last,now-1440); minute<=now; minute++) {
@@ -222,6 +276,7 @@ export async function dispatchDue(db, now=currentMinute()) {
         if (r.kind==='weekly' && !(r.days & (1<<day))) continue;
         const previousDay=r.minutes_before!=null && r.time>r.starts;
         if (r.kind==='course' && (r.weekday+(previousDay?6:0))%7!==day) continue;
+        if(r.week_starts&&!courseMeetsInWeek(r.week_starts,previousDay?new Date(local.getTime()+dayMs):local))continue;
         await insert.run(r.user_id,r.id,minute,'Đến giờ kiểm tra Teams/Slack'+(r.name ? ' cho môn '+r.name : '')+'.');
       }
     }
