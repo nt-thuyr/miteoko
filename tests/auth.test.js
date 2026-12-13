@@ -53,6 +53,9 @@ test('guest data stays private and first Google login claims it across devices',
     assert.equal((await request('/api/auth/callback?state='+state+'&code=test',a.cookie)).headers.location,'/app.html?auth=error');
     a.cookie=callback.cookie;
     assert.equal((await request('/api/auth/session',a.cookie)).body.authenticated,true);
+    const progress=await request('/api/levels',a.cookie);
+    assert.deepEqual(progress.body.new_badges,['journey']);
+    assert.equal(progress.body.badges.find(badge=>badge.code==='journey').level,1);
     assert.equal((await request('/api/tasks',a.cookie)).body[0].title,'Private task');
     const secondStart=await request('/api/auth/google',b.cookie);
     const secondState=new URL(secondStart.headers.location).searchParams.get('state');

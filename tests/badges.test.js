@@ -1,8 +1,5 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtempSync,rmSync} from 'node:fs';
-import {tmpdir} from 'node:os';
-import {join} from 'node:path';
 import {createClient} from '@libsql/client';
 import {openStore} from '../backend/store.js';
 import {database} from '../backend/database.js';
@@ -12,140 +9,137 @@ import {makeServer} from '../backend/server.js';
 import {initializeRemoteDatabase} from '../backend/remote-store.js';
 import {request} from './helpers/request.js';
 
-const inspect = (db,now=new Date()) => database(db).transaction(tx=>evaluateBadges(tx,now));
-const find = (result,code) => result.badges.find(badge=>badge.code===code);
-function checked(db,at,user=1) {
+const inspect=(db,now=new Date())=>database(db).transaction(tx=>evaluateBadges(tx,now));
+const find=(result,code)=>result.badges.find(badge=>badge.code===code);
+function checked(db,at,user=1){
   db.prepare(`INSERT INTO notifications(user_id,reminder_key,due_minute,message,checked_at)
     VALUES (?,?,?,'Teams',?)`).run(user,user,Date.parse(at)/60000,at);
 }
-function finished(db,at,deadline='',user=1) {
+function finished(db,at,deadline='',user=1){
   const id=Number(db.prepare("INSERT INTO tasks(user_id,title,deadline) VALUES (?,'Task',?)").run(user,deadline).lastInsertRowid);
   db.prepare('UPDATE tasks SET completed_at=? WHERE id=?').run(at,id);
   return id;
 }
 
-test('API returns all ten names, awards immediately and never duplicates under retries',async t=>{
+test('API exposes six badges and awards the first heartbeat tier exactly once',async t=>{
   const db=openStore(':memory:');t.after(()=>db.close());
   const server=makeServer(db);
   const empty=await (await request(server,'/api/levels')).json();
-  assert.deepEqual(empty.badges.map(b=>b.name.vi),[
-    'Kết nối đầu tiên','Giữ nhịp','Nhịp đập bền bỉ','Đầu xuôi đuôi lọt','Đi trước một bước',
-    'Chiến thần deadline','2 trong 1','Phong độ ổn định','Nảy mầm','Bá khí'
+  assert.deepEqual(empty.badges.map(badge=>badge.name.vi),[
+    'Nhịp đập bền bỉ','Chiến thần deadline','Bá khí','Alo Alo','Khai giảng','Lưu dấu hành trình'
   ]);
-  assert.ok(empty.badges.every(b=>!b.earned_at&&b.progress===0&&b.name.ja&&b.description.ja));
+  assert.deepEqual(empty.badges.map(badge=>badge.tiers.length),[3,3,3,1,1,1]);
+  assert.ok(empty.badges.every(badge=>badge.level===0&&badge.progress===0&&badge.name.ja));
   db.exec("INSERT INTO notifications(user_id,reminder_key,due_minute,message) VALUES(1,1,1,'Teams')");
   const results=await Promise.all([1,2,3].map(()=>request(server,'/api/notifications/1/check','POST',{}).then(r=>r.json())));
-  assert.deepEqual(results.flatMap(r=>r.new_badges),['first_connection']);
-  const {id}=await (await request(server,'/api/tasks','POST',{title:'Test'})).json();
-  const done=await (await request(server,'/api/tasks/'+id,'PATCH',{status:'completed'})).json();
-  assert.deepEqual(done.new_badges,['first_finish','two_in_one']);
-  assert.equal(done.exp_delta,10);
-  const growth=await (await request(server,'/api/levels')).json();
-  assert.equal(growth.badges.filter(b=>b.earned_at).length,3);
-  assert.equal(growth.total_exp,20,'badges do not grant EXP');
-  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM user_badges').get().n,3);
+  assert.deepEqual(results.flatMap(result=>result.new_badges),['heartbeat']);
+  const badge=(await (await request(server,'/api/levels')).json()).badges[0];
+  assert.equal(badge.level,1);
+  assert.equal(badge.target,3);
+  assert.ok(badge.tiers[0].earned_at);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM user_badges WHERE badge_id=(SELECT id FROM badges WHERE code='heartbeat_1')").get().n,1);
 });
 
-test('streak uses distinct UTC+7 days, gaps break it and old records still qualify',async t=>{
+test('heartbeat uses distinct UTC+7 days and the best historical streak',async t=>{
   const db=openStore(':memory:');t.after(()=>db.close());
-  checked(db,'2026-12-01T16:59:00Z'); // December 1, UTC+7
-  checked(db,'2026-12-01T17:00:00Z'); // December 2, UTC+7
+  checked(db,'2026-12-01T16:59:00Z'); // December 1 local
+  checked(db,'2026-12-01T17:00:00Z'); // December 2 local
   checked(db,'2026-12-01T18:00:00Z'); // Still December 2
-  assert.equal(find(await inspect(db),'steady_rhythm').progress,2);
-  checked(db,'2026-12-03T17:00:00Z'); // December 4, gap on December 3
-  assert.equal(find(await inspect(db),'steady_rhythm').progress,2);
+  assert.equal(find(await inspect(db),'heartbeat').level,1);
+  checked(db,'2026-12-03T17:00:00Z'); // December 4, gap
+  assert.equal(find(await inspect(db),'heartbeat').progress,2);
   for(let date=4;date<=9;date++)checked(db,`2026-12-${String(date).padStart(2,'0')}T17:00:00Z`);
   db.exec("UPDATE notifications SET archived_at='2026-12-10T00:00:00Z'");
-  const result=await inspect(db,new Date('2027-01-01T00:00Z'));
-  assert.ok(find(result,'lasting_heartbeat').earned_at);
-  assert.equal(find(result,'lasting_heartbeat').progress,7);
+  const result=await inspect(db);
+  assert.equal(find(result,'heartbeat').level,3);
+  assert.equal(find(result,'heartbeat').tiers.filter(tier=>tier.earned_at).length,3);
 });
 
-test('deadline milestones count distinct first completions strictly before an explicit deadline',async t=>{
+test('deadline tiers count distinct first completions strictly before deadline',async t=>{
   const db=openStore(':memory:');t.after(()=>db.close());
   const at='2026-12-08T03:00:00Z';
   const id=finished(db,at,'2026-12-08T04:00:00Z');
-  finished(db,at,at); // Exactly at the deadline does not qualify.
-  const late=finished(db,at,'2026-12-08T02:00:00Z');
-  finished(db,at); // No deadline does not qualify.
+  finished(db,at,at);finished(db,at,'2026-12-08T02:00:00Z');finished(db,at);
   for(let i=0;i<5;i++){
     db.prepare('UPDATE tasks SET completed_at=NULL WHERE id=?').run(id);
     db.prepare('UPDATE tasks SET completed_at=? WHERE id=?').run(at,id);
   }
-  db.prepare("UPDATE tasks SET deadline='2027-01-01T00:00:00Z' WHERE id=?").run(late);
-  assert.equal(find(await inspect(db),'one_step_ahead').progress,1);
-  for(let i=0;i<3;i++)finished(db,at,'2026-12-08T04:00:00Z');
-  assert.equal(find(await inspect(db),'one_step_ahead').earned_at,null);
-  finished(db,at,'2026-12-08T04:00:00Z');
-  assert.ok(find(await inspect(db),'one_step_ahead').earned_at);
-  for(let i=0;i<14;i++)finished(db,at,'2026-12-08T04:00:00Z');
-  assert.equal(find(await inspect(db),'deadline_master').progress,19);
-  finished(db,at,'2026-12-08T04:00:00Z');
-  assert.ok(find(await inspect(db),'deadline_master').earned_at);
+  for(let i=0;i<4;i++)finished(db,at,'2026-12-08T04:00:00Z');
+  const first=await inspect(db);
+  assert.equal(find(first,'deadline').level,1);
+  for(let i=0;i<15;i++)finished(db,at,'2026-12-08T04:00:00Z');
+  assert.equal(find(await inspect(db),'deadline').level,2);
+  for(let i=0;i<30;i++)finished(db,at,'2026-12-08T04:00:00Z');
+  const highest=await inspect(db);
+  assert.equal(find(highest,'deadline').level,3);
+  db.prepare('UPDATE tasks SET completed_at=NULL WHERE id=?').run(id);
+  assert.equal(find(await inspect(db),'deadline').tiers[0].earned_at,find(first,'deadline').tiers[0].earned_at);
 });
 
-test('combo and five-day week use local dates and Monday boundaries',async t=>{
-  const db=openStore(':memory:');t.after(()=>db.close());
-  checked(db,'2026-12-06T16:59:00Z'); // Sunday
-  finished(db,'2026-12-06T17:00:00Z'); // Monday
-  assert.equal(find(await inspect(db),'two_in_one').progress,0);
-  assert.equal(find(await inspect(db),'consistent_form').progress,1);
-  checked(db,'2026-12-07T03:00:00Z'); // Monday again
-  for(let day=8;day<=10;day++)checked(db,`2026-12-${day.toString().padStart(2,'0')}T03:00:00Z`);
-  assert.equal(find(await inspect(db),'consistent_form').progress,4);
-  checked(db,'2026-12-11T03:00:00Z');
-  const result=await inspect(db);
-  assert.ok(find(result,'consistent_form').earned_at);
-  assert.ok(find(result,'two_in_one').earned_at);
-});
-
-test('EXP thresholds are exact and earned badges survive EXP loss and reopening',async t=>{
+test('EXP tiers remain awarded when current EXP falls',async t=>{
   const db=openStore(':memory:');t.after(()=>db.close());
   const id=finished(db,'2026-12-08T03:00:00Z');
-  for(const [points,code,earned] of [[99,'sprout',false],[100,'sprout',true],[999,'overwhelming_aura',false],[1000,'overwhelming_aura',true]]){
+  for(const [points,level] of [[99,0],[100,1],[499,1],[500,2],[999,2],[1000,3]]){
     db.prepare('UPDATE exp_events SET points=? WHERE task_id=?').run(points,id);
-    assert.equal(Boolean(find(await inspect(db),code).earned_at),earned);
+    assert.equal(find(await inspect(db),'aura').level,level);
   }
-  const before=await inspect(db);
   db.prepare('UPDATE tasks SET completed_at=NULL WHERE id=?').run(id);
-  const after=await inspect(db);
-  assert.equal(find(after,'overwhelming_aura').earned_at,find(before,'overwhelming_aura').earned_at);
-  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM exp_events').get().n,0);
+  assert.equal(find(await inspect(db),'aura').level,3);
 });
 
-test('awards and progress stay private to each user',async t=>{
+test('single-tier badges use existing push, import and Google account records',async t=>{
+  const db=openStore(':memory:');t.after(()=>db.close());
+  db.prepare("INSERT INTO push_devices(endpoint,user_id,subscription,lang,last_id) VALUES('https://web.push.apple.com/test',1,'{}','vi',0)").run();
+  db.prepare("INSERT INTO courses(user_id,name,weekday,starts,ends,week_starts) VALUES(1,'Imported',1,'10:00','11:00','[\"2026-12-14\"]')").run();
+  db.prepare("INSERT INTO google_accounts(subject,user_id) VALUES('sub',1)").run();
+  const first=await inspect(db);
+  assert.deepEqual(first.newlyEarned,['hello','opening','journey']);
+  assert.deepEqual(['hello','opening','journey'].map(code=>find(first,code).level),[1,1,1]);
+  db.exec("DELETE FROM push_devices; DELETE FROM google_accounts; DELETE FROM courses WHERE name='Imported'");
+  const second=await inspect(db);
+  assert.deepEqual(second.newlyEarned,[]);
+  assert.deepEqual(['hello','opening','journey'].map(code=>find(second,code).level),[1,1,1]);
+});
+
+test('successful push registration awards Alo Alo immediately',async t=>{
+  const db=openStore(':memory:');t.after(()=>db.close());
+  const subscription={
+    endpoint:'https://web.push.apple.com/badge-test',
+    keys:{p256dh:Buffer.alloc(65).toString('base64url'),auth:Buffer.alloc(16).toString('base64url')}
+  };
+  const server=makeServer(db);
+  const first=await (await request(server,'/api/push/devices','POST',{subscription,lang:'vi'})).json();
+  assert.deepEqual(first.new_badges,['hello']);
+  const retry=await (await request(server,'/api/push/devices','POST',{subscription,lang:'vi'})).json();
+  assert.deepEqual(retry.new_badges,[]);
+  assert.equal((await (await request(server,'/api/levels')).json()).badges.find(badge=>badge.code==='hello').level,1);
+});
+
+test('previous achievement dates migrate into the corresponding new tiers',async t=>{
+  const db=openStore(':memory:');t.after(()=>db.close());
+  for(const code of ['first_connection','lasting_heartbeat','deadline_master','overwhelming_aura']){
+    db.prepare('INSERT INTO badges(code,name) VALUES (?,?)').run(code,code);
+    db.prepare("INSERT INTO user_badges(user_id,badge_id,earned_at) SELECT 1,id,'2026-01-01T00:00:00Z' FROM badges WHERE code=?").run(code);
+  }
+  const result=await inspect(db);
+  assert.equal(find(result,'heartbeat').level,3);
+  assert.equal(find(result,'deadline').level,2);
+  assert.equal(find(result,'aura').level,3);
+  assert.deepEqual(result.newlyEarned,[]);
+  assert.equal(find(result,'heartbeat').tiers[2].earned_at,'2026-01-01T00:00:00Z');
+});
+
+test('awards are isolated per user and Turso retries do not duplicate them',async t=>{
   const db=openStore(':memory:');t.after(()=>db.close());
   db.exec("INSERT INTO users VALUES (2,'Other')");
-  checked(db,'2026-12-08T03:00:00Z');finished(db,'2026-12-08T03:00:00Z');
+  checked(db,'2026-12-08T03:00:00Z');
   await inspect(db);
   const other=await withUser(2,()=>inspect(db));
-  assert.ok(other.badges.every(b=>b.progress===0&&!b.earned_at));
-  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM user_badges WHERE user_id=2').get().n,0);
-});
-
-test('old completed data is backfilled and awards persist after restart and archiving',async t=>{
-  const dir=mkdtempSync(join(tmpdir(),'miteoko-badges-')),path=join(dir,'app.sqlite');
-  let db=openStore(path);
-  t.after(()=>{db.close();rmSync(dir,{recursive:true,force:true});});
-  db.exec("DROP TRIGGER remember_first_task_completion; INSERT INTO tasks(user_id,title,deadline,completed_at,archived_at) VALUES(1,'Old task','2026-12-09T00:00:00Z','2026-12-08T03:00:00Z','2026-12-09T00:00:00Z')");
-  db.close();db=openStore(path);
-  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM badge_task_completions').get().n,1);
-  const before=find(await inspect(db),'first_finish');
-  db.close();db=openStore(path);
-  const after=find(await inspect(db),'first_finish');
-  assert.equal(after.earned_at,before.earned_at);
-  assert.deepEqual((await inspect(db)).newlyEarned,[]);
-});
-
-test('Turso adapter grants the same achievements and retries remain idempotent',async t=>{
+  assert.ok(other.badges.every(badge=>badge.level===0));
   const client=createClient({url:'file::memory:'});t.after(()=>client.close());
-  const db=await initializeRemoteDatabase(client);
-  const server=makeServer(db);
-  const {id}=await (await request(server,'/api/tasks','POST',{title:'Remote'})).json();
-  const first=await (await request(server,'/api/tasks/'+id,'PATCH',{status:'completed'})).json();
-  assert.deepEqual(first.new_badges,['first_finish']);
-  const second=await (await request(server,'/api/tasks/'+id,'PATCH',{status:'completed'})).json();
-  assert.deepEqual(second.new_badges,[]);
-  const result=await (await request(server,'/api/levels')).json();
-  assert.ok(find(result,'first_finish').earned_at);
+  const remote=await initializeRemoteDatabase(client);
+  const server=makeServer(remote);
+  const first=(await (await request(server,'/api/levels')).json()).badges;
+  assert.equal(first.length,6);
+  assert.deepEqual((await (await request(server,'/api/levels')).json()).new_badges,[]);
 });

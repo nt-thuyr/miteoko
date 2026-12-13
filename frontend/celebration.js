@@ -1,10 +1,12 @@
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
 const colors=['#ff65af','#ffc83d','#7ce7ff','#a883ff','#62e6a7','#ff834e'];
 const shows={
-  exp:[[0,.18,.63],[140,.82,.54]],
-  badge:[[0,.15,.54],[120,.85,.49],[290,.33,.26],[460,.7,.23],[660,.83,.7]],
+  exp:[[0,.18,.63],[110,.82,.54],[260,.43,.28],[390,.66,.72]],
+  badge:[[0,.15,.54],[90,.85,.49],[210,.33,.26],[330,.7,.23],[480,.83,.7],
+    [590,.18,.77],[710,.52,.38]],
   level:[[0,.14,.65],[80,.86,.64],[240,.26,.31],[350,.75,.24],[540,.51,.14],
-    [760,.16,.39],[850,.85,.4],[1060,.24,.71],[1140,.74,.67],[1240,.5,.25]]
+    [660,.73,.78],[760,.16,.39],[850,.85,.4],[960,.51,.74],[1060,.24,.71],
+    [1140,.74,.67],[1240,.5,.25],[1370,.12,.24],[1480,.88,.29]]
 };
 let frameId=0;
 
@@ -20,7 +22,7 @@ export function playFireworks(kind){
   canvas.showPopover?.();
 
   const start=performance.now();
-  const sparksPerBurst={exp:22,badge:32,level:46}[kind];
+  const sparksPerBurst={exp:30,badge:42,level:56}[kind];
   const bursts=shows[kind].map(([delay,x,y],index)=>({
     delay,x,y,
     sparks:Array.from({length:sparksPerBurst},(_,i)=>({

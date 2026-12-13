@@ -56,6 +56,11 @@ export function createRequestHandler(db, { auth = false } = {}) {
     const file='fonts/ChakraPetch-'+weight+'.ttf';
     assets.set('/'+file,[file,'font/ttf']);
   }
+  for(const name of ['heartbeat','deadline','exp','push','import','google']){
+    assets.set('/badge-art/'+name+'.png',['badge-art/'+name+'.png','image/png']);
+    for(const part of ['circle','dot'])
+      assets.set('/badge-art/'+name+'-'+part+'.svg',['badge-art/'+name+'-'+part+'.svg','image/svg+xml']);
+  }
   return async (req,res)=>{
     const url = new URL(req.url,'http://localhost');
     const send = (status, data) => {
@@ -96,15 +101,21 @@ export function createRequestHandler(db, { auth = false } = {}) {
         for await(const chunk of req){raw+=chunk;if(raw.length>8192)return send(413,{error:'Too large'});}
         let data;
         try{data=JSON.parse(raw);}catch{throw new InputError('Invalid JSON');}
-        await registerDevice(db,data);
-        return send(200,{ok:true});
+        const {newlyEarned}=await db.transaction(async tx=>{
+          await registerDevice(tx,data);
+          return evaluateBadges(tx);
+        });
+        return send(200,{ok:true,new_badges:newlyEarned});
       }
       if (req.method==='GET' && url.pathname==='/api/courses'){
         const rows=await db.prepare('SELECT id,name,weekday,starts,ends,version,week_starts FROM courses WHERE user_id=? ORDER BY (weekday+6)%7,starts,id').all(currentUser());
         return send(200,rows.map(readCourseWeeks));
       }
-      if (req.method==='POST' && url.pathname==='/api/courses/import')
-        return send(201,await importCourses(db,await readBody(req,65536)));
+      if (req.method==='POST' && url.pathname==='/api/courses/import'){
+        const result=await importCourses(db,await readBody(req,65536));
+        const {newlyEarned}=await db.transaction(tx=>evaluateBadges(tx));
+        return send(201,{...result,new_badges:newlyEarned});
+      }
       if (req.method==='DELETE' && url.pathname==='/api/notifications/checked') {
         const result=await db.prepare('UPDATE notifications SET archived_at=? WHERE user_id=? AND checked_at IS NOT NULL AND archived_at IS NULL').run(new Date().toISOString(),currentUser());
         return send(200,{archived:result.changes});

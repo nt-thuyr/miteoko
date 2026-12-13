@@ -45,24 +45,20 @@ Mở địa chỉ HTTPS trên điện thoại. Trên iOS 16.4+, thêm app vào m
 
 ## Huy hiệu
 
-Trang **Tiến độ** hiển thị 10 huy hiệu, điều kiện mở khóa, tiến độ và ngày nhận. `GET /api/levels` trả thêm `badges`, gồm `code`, `name` và `description` bằng tiếng Việt/tiếng Nhật, `target`, `progress`, `earned_at` (null nếu chưa nhận). API xác nhận thông báo và hoàn thành nhiệm vụ trả thêm `new_badges` là mã các huy hiệu vừa nhận.
+Trang **Tiến độ** hiển thị 6 huy hiệu: 3 huy hiệu có ba cấp và 3 huy hiệu mở khóa một lần. `GET /api/levels` trả thêm `badges`, mỗi mục gồm `code`, `name`, `tiers` (điều kiện và ngày nhận từng cấp), `level`, `target`, `progress`, `earned_at`. `new_badges` chứa mã các huy hiệu vừa đạt cấp mới.
 
-| Huy hiệu | Điều kiện |
-| --- | --- |
-| Kết nối đầu tiên | Xác nhận thông báo đầu tiên |
-| Giữ nhịp | Xác nhận thông báo trong 3 ngày liên tiếp |
-| Nhịp đập bền bỉ | Xác nhận thông báo trong 7 ngày liên tiếp |
-| Đầu xuôi đuôi lọt | Hoàn thành nhiệm vụ đầu tiên |
-| Đi trước một bước | Hoàn thành 5 nhiệm vụ trước hạn |
-| Chiến thần deadline | Hoàn thành 20 nhiệm vụ trước hạn |
-| 2 trong 1 | Xác nhận thông báo và hoàn thành nhiệm vụ trong cùng ngày |
-| Phong độ ổn định | Có hoạt động trong 5 ngày khác nhau của cùng tuần |
-| Nảy mầm | Đạt 100 EXP (cấp 2) |
-| Bá khí | Đạt 1.000 EXP (cấp 11) |
+| Huy hiệu | Cấp 1 | Cấp 2 | Cấp 3 |
+| --- | --- | --- | --- |
+| Nhịp đập bền bỉ | Xác nhận thông báo lần đầu | 3 ngày liên tiếp | 7 ngày liên tiếp |
+| Chiến thần deadline | 5 nhiệm vụ trước hạn | 20 nhiệm vụ | 50 nhiệm vụ |
+| Bá khí | 100 EXP | 500 EXP | 1.000 EXP |
+| Alo Alo | Bật thông báo đẩy thành công | — | — |
+| Khai giảng | Nhập thời khóa biểu từ QLĐT thành công | — | — |
+| Lưu dấu hành trình | Liên kết tài khoản Google thành công | — | — |
 
-Ngày tính theo UTC+7, tuần bắt đầu thứ Hai. Tiến độ chuỗi và tuần dùng thành tích tốt nhất. Mỗi nhiệm vụ được tính theo lần hoàn thành đầu tiên, lưu cả deadline tại thời điểm đó. Nhiệm vụ không có hạn hoặc hoàn thành đúng thời điểm hết hạn không tính là **trước hạn**. Tick lại, sửa deadline và dọn dữ liệu không làm tăng số nhiệm vụ đã hoàn thành cho huy hiệu.
+Ngày tính theo UTC+7. Tiến độ chuỗi dùng thành tích tốt nhất. Mỗi nhiệm vụ được tính theo lần hoàn thành đầu tiên, lưu cả deadline tại thời điểm đó. Nhiệm vụ không có hạn hoặc hoàn thành đúng thời điểm hết hạn không tính là **trước hạn**. Tick lại, sửa deadline và dọn dữ liệu không làm tăng số nhiệm vụ đã hoàn thành cho huy hiệu.
 
-Huy hiệu nhận một lần, được giữ lại khi mở lại nhiệm vụ hoặc EXP giảm, và không cộng thêm EXP. Dữ liệu hoàn thành cũ còn lưu được xét khi khởi tạo database hoặc tải tiến độ. Ngày nhận của huy hiệu được bổ sung từ dữ liệu cũ là thời điểm hệ thống xét và trao huy hiệu.
+Mỗi cấp chỉ nhận một lần, được giữ lại khi mở lại nhiệm vụ, EXP giảm, tắt thông báo đẩy hoặc xóa lịch đã nhập, và không cộng thêm EXP. Các huy hiệu cũ tương ứng được chuyển sang cấp mới và giữ ngày nhận. Dữ liệu hoàn thành cũ còn lưu được xét khi tải tiến độ.
 
 ## Thời khóa biểu và API
 

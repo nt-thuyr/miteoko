@@ -352,7 +352,8 @@ $('saveImport').onclick=async()=>{
   for(const control of [...formControls,...choices])control.disabled=true;
   $('importError').textContent='';
   try{
-    const {added}=await api('courses/import','POST',{courses:selected});
+    const saved=await api('courses/import','POST',{courses:selected});
+    const {added}=saved;
     courses=await api('courses');
     const weeks=selected.flatMap(course=>course.week_starts).sort();
     const current=mondayOf(vietnamNow());
@@ -360,6 +361,7 @@ $('saveImport').onclick=async()=>{
     timetable();renderHome();next();
     $('status').textContent=added?t('importSaved').replace('{n}',added):t('importNotChanged');
     importDialog.close();
+    if(saved.new_badges?.length)await reward({...saved,exp_delta:0,level_up:null},'earned');
   }catch(error){
     if(error.code==='overlap'){
       try{courses=await api('courses');timetable();}catch{}
@@ -499,7 +501,7 @@ const badgeNotice=$('badgeNotice');
 const badgeMark=badgeNotice.querySelector('.badge-notice-icon');
 let expNoticeTimer,badgeNoticeTimer;
 let pendingBadges=[],visibleBadges=[];
-icon(badgeMark,'overwhelming_aura');
+icon(badgeMark,'badge');
 badgeNotice.onclick=()=>badgeNotice.hidden=true;
 
 function sparkBurst(target,count,delay=0){
@@ -531,13 +533,13 @@ async function reward(saved,label){
     if(!levelDialog.open)levelDialog.showModal();
     playFireworks('level');
     const art=levelDialog.querySelector('.level-celebration');
-    sparkBurst(art,16);
-    sparkBurst(art,12,260);
+    sparkBurst(art,22);
+    sparkBurst(art,18,260);
   }else if(points>0){
     clearTimeout(expNoticeTimer);
     expNotice.firstElementChild.textContent='+'+points+' EXP';
     expNotice.lastElementChild.textContent=t(label);
-    sparkBurst(expNotice.firstElementChild,6);
+    sparkBurst(expNotice.firstElementChild,10);
     if(!badges.length)playFireworks('exp');
     expNoticeTimer=setTimeout(()=>{
       expNotice.firstElementChild.textContent='';
@@ -787,28 +789,53 @@ function announceBadges(){
   paintBadgeNotice();
   badgeNotice.hidden=false;
   playFireworks('badge');
-  sparkBurst(badgeMark,10);
+  sparkBurst(badgeMark,16);
   clearTimeout(badgeNoticeTimer);
   badgeNoticeTimer=setTimeout(()=>badgeNotice.hidden=true,6000);
+}
+const badgeArt={heartbeat:'heartbeat',deadline:'deadline',aura:'exp',hello:'push',opening:'import',journey:'google'};
+function roundedStar(){
+  const star=element('span');star.className='badge-star';
+  star.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.25c.4 0 .76.22 .94.58l2.42 4.92 5.43.79c.94.14 1.31 1.29.63 1.95l-3.93 3.83.93 5.41c.16.94-.82 1.65-1.66 1.21L12 18.39l-4.86 2.55c-.84.44-1.82-.27-1.66-1.21l.93-5.41-3.93-3.83c-.68-.66-.31-1.81.63-1.95l5.43-.79 2.42-4.92c.18-.36.54-.58.94-.58Z"/></svg>';
+  return star;
+}
+function makeBadgeArt(badge){
+  const visual=element('span');visual.className='badge-visual badge-visual--'+badge.code+(badge.tiers.length===1?' badge-visual--single':'');
+  visual.dataset.earned=String(badge.level>0);
+  const art=badgeArt[badge.code];
+  for(const position of ['top','right','bottom']){
+    for(const part of ['circle','dot']){
+      const ornament=document.createElement('img');
+      ornament.className='badge-ornament badge-ornament--'+position+' badge-ornament--'+part;
+      ornament.src='/badge-art/'+art+'-'+part+'.svg';ornament.alt='';ornament.loading='lazy';ornament.decoding='async';
+      visual.append(ornament);
+    }
+  }
+  const image=document.createElement('img');image.className='badge-art-image';
+  image.src='/badge-art/'+art+'.png';image.alt='';image.loading='lazy';image.decoding='async';visual.append(image);
+  if(badge.tiers.length>1){
+    const rank=element('span');rank.className='badge-rank';
+    for(let index=0;index<3;index++){
+      const star=roundedStar();star.dataset.active=String(index<badge.level);rank.append(star);
+    }
+    visual.append(rank);
+  }
+  return visual;
 }
 function renderBadges(){
   const badges=progress?.badges;
   $('badges').replaceChildren();
-  $('badgesCount').textContent=badges?t('badgesCount').replace('{n}',badges.filter(b=>b.earned_at).length).replace('{total}',badges.length):'';
   $('badgesStatus').textContent=badges?'':t(progressLoading?'badgeLoading':'badgeLoadError');
   $('retryBadges').hidden=Boolean(badges)||progressLoading;
   if(!badges)return;
   for(const badge of badges){
-    const row=element('li');row.className='badge-item';row.dataset.earned=String(Boolean(badge.earned_at));
+    const row=element('li');row.className='badge-item';row.dataset.earned=String(badge.level>0);
     const button=element('button');button.type='button';button.className='badge-tile';
-    button.setAttribute('aria-label',badge.name[lang]+', '+t(badge.earned_at?'badgeOpened':'badgeLocked'));
-    const art=element('span');art.className='badge-visual';
-    const mark=element('span');mark.className='badge-mark';icon(mark,badge.code);
-    art.append(mark);
+    button.setAttribute('aria-label',badge.name[lang]+', '+(badge.tiers.length>1?
+      t('badgeStars').replace('{n}',badge.level):t(badge.level?'badgeOpened':'badgeLocked')));
+    const art=makeBadgeArt(badge);
     const title=element('strong',badge.name[lang]);title.className='badge-name';
-    const status=element('small',badge.earned_at?t('badgeOpened'):badge.progress+'/'+badge.target);
-    const track=element('progress');track.className='badge-tile-progress';track.max=badge.target;track.value=badge.progress;
-    button.append(art,title,status,track);
+    button.append(art,title);
     button.onclick=()=>openBadgeDetail(badge);
     row.append(button);$('badges').append(row);
   }
@@ -819,16 +846,23 @@ function renderBadges(){
 }
 let activeBadgeCode=null;
 function fillBadgeDetail(badge){
-  $('badgeDialog').dataset.earned=String(Boolean(badge.earned_at));
-  $('badgeDialogState').textContent=t(badge.earned_at?'badgeOpened':'badgeLocked');
-  icon($('badgeDialogIcon'),badge.code);
+  $('badgeDialog').dataset.earned=String(badge.level>0);
+  $('badgeDialogArt').replaceChildren(makeBadgeArt(badge));
   $('badgeDialogTitle').textContent=badge.name[lang];
-  $('badgeDialogDescription').textContent=badge.description[lang];
+  $('badgeDialogDescription').textContent=badge.tiers.length===1?badge.tiers[0].description[lang]:'';
+  const list=$('badgeDialogTiers');list.replaceChildren();list.hidden=badge.tiers.length===1;
+  if(badge.tiers.length>1)for(const [index,tier] of badge.tiers.entries()){
+    const item=element('li');item.dataset.earned=String(Boolean(tier.earned_at));
+    const stars=element('span');stars.className='badge-tier-stars';stars.setAttribute('aria-hidden','true');
+    for(let count=0;count<=index;count++)stars.append(roundedStar());
+    const description=element('span',tier.description[lang]);description.className='badge-tier-description';
+    item.setAttribute('aria-label',t('badgeMilestone').replace('{n}',index+1)+': '+tier.description[lang]);
+    item.append(stars,description);list.append(item);
+  }
+  $('badgeDialogProgress').hidden=badge.tiers.length===1||badge.level===3;
   $('badgeDialogCount').textContent=badge.progress+'/'+badge.target;
   $('badgeDialogBar').max=badge.target;
   $('badgeDialogBar').value=badge.progress;
-  const date=badge.earned_at?new Intl.DateTimeFormat(lang,{year:'numeric',month:'short',day:'numeric',timeZone:'Asia/Ho_Chi_Minh'}).format(new Date(badge.earned_at)):'';
-  $('badgeDialogDate').textContent=date?t('badgeEarned').replace('{date}',date):'';
 }
 function openBadgeDetail(badge){
   activeBadgeCode=badge.code;
@@ -857,6 +891,7 @@ async function refreshExp(){
   progressLoading=true;$('retryBadges').disabled=true;
   try{progress=await api('levels');}catch{progress=null;$('status').textContent=t('failed');}
   finally{progressLoading=false;$('retryBadges').disabled=false;}
+  if(progress?.new_badges?.length)pendingBadges=[...new Set([...pendingBadges,...progress.new_badges])];
   renderProgress();
   announceBadges();
 }
@@ -983,7 +1018,11 @@ function paintPushSetting(){
   icon($('notify').firstElementChild,device?'bellOff':'bell');
   $('notifyLabel').textContent=t(device?'disablePush':'enable');
 }
-async function syncDevice(subscription){await api('push/devices','POST',{subscription,lang});device=subscription;paintPushSetting();}
+async function syncDevice(subscription){
+  const saved=await api('push/devices','POST',{subscription,lang});
+  device=subscription;paintPushSetting();
+  if(saved.new_badges?.length)await reward({...saved,exp_delta:0,level_up:null},'earned');
+}
 $('languageToggle').onclick=async()=>{
   toggleLanguage();$('status').textContent='';paint();
   if(device)try{await syncDevice(device);}catch{$('status').textContent=t('pushFailed');}

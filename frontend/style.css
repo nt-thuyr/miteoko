@@ -40,22 +40,56 @@ html[lang="ja"]{font:400 1rem/1.6 "M PLUS Rounded 1c","Hiragino Sans","Yu Gothic
 .badge-tile-progress::-webkit-progress-value{background:var(--ink)}
 .badge-tile-progress::-moz-progress-bar{background:var(--ink)}
 #badgeDialog{width:min(440px,calc(100% - 28px));text-align:center}
-.badge-dialog-head{display:flex;align-items:center;justify-content:space-between;min-height:42px}
-.badge-dialog-head>span{font-size:.92rem;font-weight:700;color:var(--muted)}
+.badge-dialog-head{display:flex;align-items:center;justify-content:flex-end;min-height:42px}
 .badge-dialog-head .icon{background:var(--soft)}
-.badge-dialog-art{display:grid;place-items:center;width:100%;height:190px;margin:13px 0 18px;border-radius:23px;background:var(--accent)}
-#badgeDialog[data-earned="true"] .badge-dialog-art{background:var(--yellow)}
-.badge-dialog-icon{display:grid;place-items:center;width:110px;height:110px;border-radius:32px;background:var(--surface);color:var(--ink);box-shadow:0 12px 25px #24212e1c}
-.badge-dialog-icon svg{width:64px;height:64px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.badge-dialog-art{display:grid;place-items:center;width:100%;height:auto;margin:10px 0 18px;background:transparent}
 #badgeDialogTitle{font-size:1.8rem;line-height:1}
 #badgeDialogDescription{margin-top:8px;color:var(--muted)}
 .badge-dialog-progress{margin-top:22px;padding:16px;border-radius:16px;background:var(--soft);text-align:left}
 .badge-dialog-progress>div{display:flex;justify-content:space-between;gap:10px;font-size:.9rem}
 .badge-dialog-progress progress{display:block;width:100%;height:8px;margin-top:9px;appearance:none;border:0;border-radius:99px;overflow:hidden}
-#badgeDialogDate{margin-top:16px;color:var(--muted);font-size:.88rem}
-#badgeDialogDate:empty{display:none}
 @media(max-width:760px){.badge-list{grid-template-columns:repeat(2,minmax(0,1fr))}.badge-visual{height:110px}}
 @media(max-width:360px){.badge-list{gap:9px}.badge-tile{padding:8px}.badge-visual{height:94px}.badge-mark{width:62px;height:62px;border-radius:18px}.badge-mark svg{width:36px;height:36px}.badge-name{font-size:1.08rem}}
+
+/* Achievement collection: Figma artwork with the star language of the reference image. */
+.badge-collection .badge-list{grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.badge-collection .badge-tile{align-items:center;padding:16px;border:1px solid var(--rule);border-radius:25px;background:var(--surface);text-align:center}
+:is(.badge-collection,#badgeDialog) .badge-visual{position:relative;display:block;width:min(100%,190px);height:auto;aspect-ratio:1;flex:none;overflow:hidden;margin-inline:auto;border:4px solid var(--badge-border);border-radius:36px;background:linear-gradient(180deg,var(--badge-start),var(--badge-end));box-shadow:0 8px 18px rgba(33,27,42,.15)}
+:is(.badge-collection,#badgeDialog) .badge-visual--heartbeat{--badge-border:#3b83b3;--badge-start:#2b5876;--badge-end:#4e4376}
+:is(.badge-collection,#badgeDialog) .badge-visual--deadline{--badge-border:#b99986;--badge-start:#ffafbd;--badge-end:#ffc3a0}
+:is(.badge-collection,#badgeDialog) .badge-visual--aura{--badge-border:#998dc0;--badge-start:#ddd6f3;--badge-end:#faaca8}
+:is(.badge-collection,#badgeDialog) .badge-visual--hello{--badge-border:#1e767c;--badge-start:#36d1dc;--badge-end:#5b86e5}
+:is(.badge-collection,#badgeDialog) .badge-visual--opening{--badge-border:#339475;--badge-start:#43cea2;--badge-end:#185a9d}
+:is(.badge-collection,#badgeDialog) .badge-visual--journey{--badge-border:#2b4086;--badge-start:#4568dc;--badge-end:#b06ab3}
+.badge-ornament{position:absolute;z-index:1;width:35%;height:35%;pointer-events:none}
+.badge-ornament--top{left:-6%;top:-6%}.badge-ornament--right{right:-11%;top:23%}.badge-ornament--bottom{left:5%;bottom:-12%}
+.badge-ornament--dot{width:23%;height:23%}
+.badge-ornament--top.badge-ornament--dot{left:0;top:0}
+.badge-ornament--right.badge-ornament--dot{right:-5%;top:29%}
+.badge-ornament--bottom.badge-ornament--dot{left:11%;bottom:-6%}
+.badge-art-image{position:absolute;z-index:2;left:11%;top:5%;width:78%;height:78%;object-fit:contain;filter:drop-shadow(3px 5px 4px rgba(24,17,37,.22));pointer-events:none}
+.badge-visual--single .badge-art-image{top:11%}
+.badge-rank{position:absolute;z-index:3;bottom:6%;left:50%;display:flex;align-items:center;justify-content:center;gap:3px;min-width:58%;height:28%;padding:0 10px;border-radius:99px;background:rgba(24,24,44,.28);transform:translateX(-50%);backdrop-filter:blur(4px)}
+.badge-star{display:inline-flex;align-items:center;justify-content:center;width:31px;height:31px;flex:none;color:inherit}
+.badge-star svg{display:block;width:100%;height:100%;fill:currentColor;stroke:currentColor;stroke-width:.5;stroke-linejoin:round;filter:drop-shadow(0 2px 1px rgba(36,25,31,.2))}
+.badge-rank .badge-star{color:rgba(255,255,255,.48)}
+.badge-rank .badge-star[data-active="true"]{color:#ffce4f}
+.badge-collection .badge-name{width:100%;min-height:2.2em;margin-top:14px;font-size:1.15rem}
+.badge-collection .badge-item[data-earned="false"] .badge-visual,#badgeDialog[data-earned="false"] .badge-visual{filter:grayscale(1);opacity:.66}
+#badgeDialog .badge-visual{width:min(100%,210px)}
+#badgeDialogDescription:empty{display:none}
+.badge-dialog-tiers{list-style:none;display:grid;gap:8px;padding:0;margin:20px 0 0;text-align:left}
+.badge-dialog-tiers li{display:flex;align-items:center;gap:12px;min-height:58px;padding:11px 12px;border:1px solid var(--rule);border-radius:14px;background:var(--paper)}
+.badge-dialog-tiers li[data-earned="true"]{border-color:transparent;background:var(--accent)}
+.badge-tier-stars{display:flex;gap:1px;width:80px;flex:none;color:var(--muted)}
+.badge-tier-stars .badge-star{width:25px;height:25px}
+.badge-tier-stars .badge-star svg{filter:none}
+.badge-dialog-tiers li[data-earned="true"] .badge-tier-stars{color:var(--ink)}
+.badge-tier-description{font-size:.88rem;line-height:1.35;color:var(--muted)}
+.badge-dialog-tiers li[data-earned="true"] .badge-tier-description{color:var(--ink)}
+@media(max-width:760px){.badge-collection .badge-list{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:360px){.badge-collection .badge-list{gap:9px}.badge-collection .badge-tile{padding:9px}.badge-collection .badge-visual{border-radius:25px}.badge-rank{padding:0 6px}.badge-rank .badge-star{width:23px;height:23px}.badge-collection .badge-name{font-size:1rem}}
+@media(forced-colors:active){.badge-rank{border:1px solid CanvasText}.badge-rank .badge-star[data-active="true"]{color:Highlight}}
 
 /* Brand typography and compact navigation */
 h1,h2,h3,.brand strong{font-family:"Paytone One",sans-serif;font-weight:400}

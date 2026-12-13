@@ -34,6 +34,6 @@ export async function growth(db,now=new Date()) {
     week.points+=day.points;week.tasks+=day.tasks;week.checks+=day.checks;week.days[day.day]=day.points;
   }
   const activity=daily.filter(row=>row.date>=firstDay && row.date<=today);
-  const {badges}=await db.transaction(tx=>evaluateBadges(tx,now));
-  return { current_week, today, activity, total_exp, level: 1 + Math.floor(total_exp / 100), weekly_levels, badges };
+  const {badges,newlyEarned}=await db.transaction(tx=>evaluateBadges(tx,now));
+  return { current_week, today, activity, total_exp, level: 1 + Math.floor(total_exp / 100), weekly_levels, badges, new_badges:newlyEarned };
 }

@@ -205,8 +205,8 @@ test('Timetable import is atomic, idempotent and allows shared hours in disjoint
   const second={...first,name:'Even weeks',week_starts:['2026-09-21']};
   const saved=await api([first,second]);
   assert.equal(saved.status,201);
-  assert.deepEqual(await saved.json(),{added:2,duplicates:0});
-  assert.deepEqual(await (await api([first,second])).json(),{added:0,duplicates:2});
+  assert.deepEqual(await saved.json(),{added:2,duplicates:0,new_badges:['opening']});
+  assert.deepEqual(await (await api([first,second])).json(),{added:0,duplicates:2,new_badges:[]});
   assert.equal((await api([{...first,week_starts:['2026-09-15']}])).status,400);
   assert.equal((await api([{...first,name:'Rolled back',weekday:6},{...first,name:'Conflicting weeks'}])).status,409);
   const courses=await (await request(server,'/api/courses')).json();
