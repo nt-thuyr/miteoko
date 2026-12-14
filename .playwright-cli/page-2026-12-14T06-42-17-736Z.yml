@@ -1,0 +1,33 @@
+- generic [ref=e1]:
+  - banner [ref=e2]:
+    - generic [ref=e3]:
+      - link "MiteOko" [ref=e4] [cursor=pointer]:
+        - /url: "#home"
+        - strong [ref=e5]: MiteOko
+      - group [ref=e8]:
+        - generic "Khách" [ref=e9] [cursor=pointer]: G
+  - main [ref=e10]:
+    - navigation "MiteOko" [ref=e11]:
+      - link "Trang chủ" [ref=e12] [cursor=pointer]:
+        - /url: "#home"
+      - link "Lịch nhắc" [ref=e16] [cursor=pointer]:
+        - /url: "#reminders"
+      - link "Nhiệm vụ" [ref=e20] [cursor=pointer]:
+        - /url: "#missions"
+      - link "Thành tựu" [ref=e24] [cursor=pointer]:
+        - /url: "#growth"
+    - generic [ref=e28]:
+      - generic [ref=e30]:
+        - generic [ref=e31]: Kế hoạch của bạn
+        - heading "Lịch nhắc" [level=1] [ref=e32]
+      - tablist "Lịch nhắc" [ref=e33]:
+        - tab "Lịch nhắc" [ref=e34] [cursor=pointer]
+        - tab "Thời khóa biểu" [active] [selected] [ref=e35] [cursor=pointer]
+      - tabpanel "Thời khóa biểu" [ref=e53]:
+        - region [ref=e54]:
+          - generic [ref=e55]:
+            - heading "Thời khóa biểu" [level=2] [ref=e56]
+            - generic [ref=e57]:
+              - button "Nhập từ QLĐT" [ref=e58] [cursor=pointer]
+              - button "Thêm môn học" [ref=e59] [cursor=pointer]
+          - paragraph [ref=e63]: Chưa có môn học. Chọn + để thêm vào thời khóa biểu.

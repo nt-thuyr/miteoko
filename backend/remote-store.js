@@ -44,6 +44,12 @@ export async function initializeRemoteDatabase(client) {
     if (!(await tx.prepare('PRAGMA table_info(courses)').all()).some(column=>column.name==='week_starts')) {
       await tx.prepare('ALTER TABLE courses ADD COLUMN week_starts TEXT').run();
     }
+    if (!(await tx.prepare('PRAGMA table_info(courses)').all()).some(column=>column.name==='start_date')) {
+      await tx.prepare('ALTER TABLE courses ADD COLUMN start_date TEXT').run();
+    }
+    if (!(await tx.prepare('PRAGMA table_info(courses)').all()).some(column=>column.name==='end_date')) {
+      await tx.prepare('ALTER TABLE courses ADD COLUMN end_date TEXT').run();
+    }
     const created = await tx.prepare('INSERT OR IGNORE INTO users VALUES (?,?)').run(demoUser, 'Sinh viên mẫu');
     if (created.changes) {
       const insert = tx.prepare('INSERT INTO courses(user_id,name,weekday,starts,ends) VALUES (?,?,?,?,?)');

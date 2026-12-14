@@ -26,6 +26,7 @@ CREATE TABLE IF NOT EXISTS courses (
   name TEXT NOT NULL, weekday INTEGER NOT NULL CHECK(weekday BETWEEN 0 AND 6),
   starts TEXT NOT NULL, ends TEXT NOT NULL CHECK(ends > starts),
   week_starts TEXT,
+  start_date TEXT, end_date TEXT,
   version INTEGER NOT NULL DEFAULT 1 CHECK(version > 0),
   UNIQUE(user_id,id)
 );

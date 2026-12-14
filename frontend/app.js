@@ -2,7 +2,7 @@ import {lang,setLanguage,toggleLanguage,paintLanguageToggle,t,day,icon,element} 
 import {subject,notificationText} from './notification-text.js';
 import {bindTheme} from './theme.js';
 import {playFireworks} from './celebration.js';
-import {courseMeetsInWeek,coursesOverlap,dateAfter,dayMs,mondayOf} from './course-calendar.js';
+import {courseMeetsInWeek,courseMeetsOnDate,coursesOverlap,dateAfter,dayMs,mondayOf} from './course-calendar.js';
 import {parseTimetable} from './timetable-import.js';
 const $=id=>document.getElementById(id);
 let use12Hours=localStorage.getItem('miteoko-hour-format')==='12';
@@ -45,6 +45,7 @@ const api=async(path,method='GET',body)=>{
   }finally{clearTimeout(timeout);}
 };
 function courseErrorMessage(error){
+  if(['courseDateInvalid','courseDateOrder','courseDateNoWeekday'].includes(error.code))return t(error.code);
   if(error.code==='overlap')return t('courseOverlap');
   if(error.code==='stale')return t('courseStale');
   if(error.code==='duplicateReminder')return t('duplicateReminder');
@@ -68,7 +69,7 @@ function reminderRunsOn(row,date){
   const course=courseFor(row);
   if(!course)return false;
   const classDate=isEveReminder(row,course)?new Date(date.getTime()+dayMs):date;
-  return course.weekday===classDate.getUTCDay()&&courseMeetsInWeek(course.week_starts,classDate);
+  return course.weekday===classDate.getUTCDay()&&courseMeetsOnDate(course,classDate);
 }
 function label(row){
   if(row.kind==='daily')return t('daily');
@@ -83,9 +84,10 @@ function next(){
   let best;
   for(const row of rows){
     const course=courseFor(row);
+    const startOffset=course?.start_date?Math.max(0,(Date.parse(course.start_date+'T00:00:00Z')-localDay.getTime())/dayMs-1):0;
     const offsets=course?.week_starts
       ?course.week_starts.map(week=>(Date.parse(week+'T00:00:00Z')-localDay.getTime())/dayMs+(course.weekday+6)%7-Number(isEveReminder(row,course)))
-      :[0,1,2,3,4,5,6,7];
+      :Array.from({length:8},(_,index)=>startOffset+index);
     const [h,m]=row.time.split(':').map(Number);
     for(const offset of offsets){
       if(offset<0)continue;
@@ -179,7 +181,7 @@ function setCourseBusy(value){
 function timetable(){
   const root=$('courseList');root.replaceChildren();
   const week=scheduleWeek??mondayOf(vietnamNow());
-  const hasTermCourses=courses.some(course=>course.week_starts);
+  const hasTermCourses=courses.some(course=>course.week_starts||course.start_date);
   $('scheduleWeeks').hidden=!hasTermCourses;
   if(hasTermCourses){
     const format=new Intl.DateTimeFormat(lang,{day:'numeric',month:'numeric',year:'numeric',timeZone:'UTC'});
@@ -187,7 +189,7 @@ function timetable(){
   }
   if(!coursesLoaded){hint(root,'failed');return;}
   if(!courses.length){hint(root,'noCourses');return;}
-  const active=courses.filter(course=>courseMeetsInWeek(course.week_starts,new Date(week)));
+  const active=courses.filter(course=>courseMeetsInWeek(course,new Date(week)));
   if(!active.length){hint(root,'emptyScheduleWeek');return;}
   for(const weekday of [1,2,3,4,5,6,0]){
     const entries=active.filter(c=>c.weekday===weekday).sort((a,b)=>a.starts.localeCompare(b.starts)||a.id-b.id);
@@ -220,9 +222,13 @@ function editCourse(course){
   courseEditing=course?.id??null;courseVersion=course?.version??null;courseLabels();
   $('courseName').value=course?.name??'';$('courseDay').value=course?.weekday??1;
   $('courseStarts').value=course?.starts??'07:00';$('courseEnds').value=course?.ends??'08:30';
+  $('courseStartDate').value=course?.start_date??'';$('courseEndDate').value=course?.end_date??'';
   $('courseError').textContent='';$('courseEditor').showModal();$('courseName').focus();
 }
 $('addCourse').onclick=()=>editCourse(null);
+$('courseEndDate').oninput=()=>{
+  if($('courseEndDate').value&&!$('courseStartDate').value)$('courseStartDate').value=mondayOf(vietnamNow());
+};
 $('cancelCourse').onclick=()=>{if(courseBusy)return;$('courseEditor').close();$('addCourse').focus();};
 $('closeCourse').onclick=()=>$('cancelCourse').click();
 $('courseEditor').addEventListener('cancel',event=>{if(courseBusy)event.preventDefault();});
@@ -241,21 +247,41 @@ $('confirmCourseDelete').onclick=async()=>{
 $('courseForm').onsubmit=async event=>{
   event.preventDefault();
   if(courseBusy)return;
-  const body={name:$('courseName').value.trim(),weekday:Number($('courseDay').value),starts:$('courseStarts').value,ends:$('courseEnds').value,...(courseEditing===null?{}:{version:courseVersion})};
+  const body={name:$('courseName').value.trim(),weekday:Number($('courseDay').value),starts:$('courseStarts').value,ends:$('courseEnds').value,
+    start_date:$('courseStartDate').value||null,end_date:$('courseEndDate').value||null,...(courseEditing===null?{}:{version:courseVersion})};
   if(!body.name||body.ends<=body.starts){$('courseError').textContent=t('courseInvalid');return;}
+  const existing=courses.find(course=>course.id===courseEditing);
+  if(!body.start_date&&(body.end_date||courseEditing===null||existing?.start_date)){
+    body.start_date=mondayOf(vietnamNow());$('courseStartDate').value=body.start_date;
+  }
+  if(body.end_date&&body.end_date<body.start_date){
+    $('courseError').textContent=t('courseDateOrder');$('courseEndDate').focus();return;
+  }
+  if(body.end_date&&dateAfter(body.start_date,(body.weekday-new Date(body.start_date+'T00:00:00Z').getUTCDay()+7)%7)>body.end_date){
+    $('courseError').textContent=t('courseDateNoWeekday');$('courseDay').focus();return;
+  }
   setCourseBusy(true);
   $('courseError').textContent='';
   try{
     const {id,version}=await api(courseEditing===null?'courses':'courses/'+courseEditing,courseEditing===null?'POST':'PUT',body);
     const previous=courses.find(course=>course.id===id);
     courses=courses.filter(course=>course.id!==id);courses.push({...previous,...body,id,version});coursesLoaded=true;
+    if(body.start_date){
+      const firstClass=dateAfter(body.start_date,(body.weekday-new Date(body.start_date+'T00:00:00Z').getUTCDay()+7)%7);
+      const current=mondayOf(vietnamNow()),first=mondayOf(new Date(firstClass+'T00:00:00Z'));
+      if(body.end_date){
+        const lastClass=dateAfter(body.end_date,-((new Date(body.end_date+'T00:00:00Z').getUTCDay()-body.weekday+7)%7));
+        const last=mondayOf(new Date(lastClass+'T00:00:00Z'));
+        scheduleWeek=current<first?first:current>last?last:current;
+      }else scheduleWeek=current<first?first:current;
+    }else if(previous?.start_date)scheduleWeek=null;
     $('courseEditor').close();timetable();await refresh();$('status').textContent=t('courseSaved');
   }catch(error){$('courseError').textContent=courseErrorMessage(error);}
   finally{setCourseBusy(false);if(!$('courseEditor').open)$('addCourse').focus();else $('saveCourse').focus();}
 };
 
 const importDialog=$('importDialog');
-let parsedImport=null,importCandidates=[],importSaving=false;
+let parsedImport=null,importCandidates=[],importSaving=false,importChoices=new Map(),importChoiceTouched=false;
 $('importCourses').onclick=()=>{if(!courseBusy)importDialog.showModal();};
 $('closeImport').onclick=()=>{if(!importSaving)importDialog.close();};
 importDialog.addEventListener('cancel',event=>{if(importSaving)event.preventDefault();});
@@ -263,6 +289,8 @@ function clearImportPreview(){
   importCandidates=[];
   $('importPreview').hidden=true;
   $('importRows').replaceChildren();
+  $('saveImport').disabled=true;
+  $('selectAllImport').disabled=true;
   $('importSkipped').hidden=true;
   $('importSkipped').open=false;
   $('importSkippedRows').replaceChildren();
@@ -271,6 +299,7 @@ function clearImportPreview(){
 importDialog.addEventListener('close',()=>{
   $('importText').value='';
   parsedImport=null;
+  importChoices.clear();importChoiceTouched=false;
   clearImportPreview();
 });
 $('importText').addEventListener('paste',event=>{
@@ -283,8 +312,39 @@ $('importText').addEventListener('paste',event=>{
 });
 $('importText').oninput=()=>previewImport();
 $('importWeek').oninput=$('importMonday').oninput=renderImportPreview;
-const selectedImportRows=()=>[...$('importRows').querySelectorAll('input:checked')].map(input=>importCandidates[Number(input.value)]);
-$('importRows').onchange=()=>$('saveImport').disabled=!selectedImportRows().length;
+const selectedImportRows=()=>[...$('importRows').querySelectorAll('input:checked:not(:disabled)')].map(input=>importCandidates[Number(input.value)]);
+function importAnchorValidity(){
+  const anchor=$('importMonday').value,week=Number($('importWeek').value);
+  const date=new Date(anchor+'T00:00:00Z');
+  const validMonday=anchor.length===10&&!Number.isNaN(date.getTime())&&date.toISOString().slice(0,10)===anchor&&date.getUTCDay()===1;
+  const validWeek=Number.isInteger(week)&&week>=1&&week<=52;
+  return {validMonday,validWeek};
+}
+function updateImportActions(){
+  const available=[...$('importRows').querySelectorAll('input:not(:disabled)')];
+  $('saveImport').disabled=!available.some(input=>input.checked);
+  const allSelected=available.length>0&&available.every(input=>input.checked);
+  const selectAll=$('selectAllImport');
+  selectAll.disabled=!available.length;
+  selectAll.dataset.t=allSelected?'importClearAll':'importSelectAll';
+  selectAll.textContent=t(selectAll.dataset.t);
+}
+$('selectAllImport').onclick=()=>{
+  if(!parsedImport||importSaving)return;
+  const available=[...$('importRows').querySelectorAll('input:not(:disabled)')];
+  if(!available.length)return;
+  const select=!available.every(input=>input.checked);
+  importChoices=new Map(parsedImport.slots.map((_,index)=>[index,select]));
+  importChoiceTouched=true;
+  renderImportPreview();
+};
+$('importRows').addEventListener('change',event=>{
+  if(event.target.type!=='checkbox')return;
+  const index=Number(event.target.value);
+  importChoices.set(index,event.target.checked);importChoiceTouched=true;
+  renderImportPreview();
+  $('importRows').querySelector(`input[value="${index}"]:not(:disabled)`)?.focus();
+});
 function weekRanges(weeks){
   const ranges=[];
   for(const week of weeks){
@@ -296,6 +356,7 @@ function weekRanges(weeks){
 }
 function previewImport(html=''){
   const text=$('importText').value;
+  importChoices.clear();importChoiceTouched=false;
   parsedImport=text.trim()?parseTimetable(text,html):null;
   renderImportPreview();
 }
@@ -306,9 +367,7 @@ function renderImportPreview(){
   if(!parsedImport)return;
   const {slots,skipped}=parsedImport;
   const anchor=$('importMonday').value,anchorWeek=Number($('importWeek').value);
-  const date=new Date(anchor+'T00:00:00Z');
-  const validMonday=date.getUTCDay()===1&&anchor.length===10;
-  const validWeek=Number.isInteger(anchorWeek)&&anchorWeek>=1&&anchorWeek<=52;
+  const {validMonday,validWeek}=importAnchorValidity();
   const anchored=validMonday&&validWeek;
   if(slots.length>60){$('importError').textContent=t('importSize');return;}
   if(!slots.length)$('importError').textContent=t('importEmpty');
@@ -316,36 +375,44 @@ function renderImportPreview(){
   else if(!validWeek)$('importError').textContent=t('importBadWeek');
   if(!slots.length&&!skipped.length)return;
   const compared=[...courses];
-  for(const {weeks,...slot} of slots){
+  for(const [index,{weeks,...slot}] of slots.entries()){
     const course=anchored?{...slot,week_starts:weeks.map(week=>dateAfter(anchor,(week-anchorWeek)*7))}:slot;
     const conflicts=anchored?compared.filter(other=>coursesOverlap(other,course)):[];
     const duplicate=conflicts.some(other=>other.name===course.name&&other.starts===course.starts&&other.ends===course.ends&&
       JSON.stringify(other.week_starts)===JSON.stringify(course.week_starts));
     const label=element('label');label.className='import-row';
-    const toggle=element('input');toggle.type='checkbox';toggle.value=importCandidates.length;
-    toggle.disabled=!anchored||Boolean(conflicts.length);toggle.checked=!toggle.disabled;
+    const toggle=element('input');toggle.type='checkbox';toggle.value=index;
+    toggle.disabled=Boolean(conflicts.length);
+    toggle.checked=!toggle.disabled&&(importChoices.has(index)?importChoices.get(index):anchored&&!importChoiceTouched);
+    if(anchored)importChoices.set(index,toggle.checked);
     const details=element('span');
     const when=[day(course.weekday)+' '+formatClock(course.starts)+' – '+formatClock(course.ends),
       t('importWeeks').replace('{weeks}',weekRanges(weeks))];
     details.append(element('strong',course.name),element('small',when.join(' / ')));
     if(conflicts.length)details.append(element('small',t(duplicate?'importDuplicate':'importOverlap')));
-    else compared.push(course);
+    if(toggle.checked)compared.push(course);
     label.append(toggle,details);$('importRows').append(label);importCandidates.push(course);
   }
   const summary=[];
   if(slots.length)summary.push(t('importFound').replace('{n}',slots.length));
   if(skipped.length)summary.push(t('importMissing').replace('{n}',skipped.length));
-  if(slots.length&&!anchor)summary.push(t('importAnchorToSave'));
   $('importSummary').textContent=summary.join('\n');
   $('importSkipped').hidden=!skipped.length;
   $('importSkippedRows').replaceChildren(...skipped.map(({name,reason})=>element('li',name?name+' ('+t(reason)+')':t(reason))));
   $('importPreview').hidden=false;
-  $('importRows').onchange();
+  updateImportActions();
 }
 $('saveImport').onclick=async()=>{
   if(importSaving)return;
   const selected=selectedImportRows();
   if(!selected.length)return;
+  const {validMonday,validWeek}=importAnchorValidity();
+  if(!validMonday||!validWeek){
+    const key=validMonday?'importBadWeek':'importBadMonday';
+    $('importError').textContent=t(key);
+    $(validMonday?'importWeek':'importMonday').focus();
+    return;
+  }
   const [formControls,choices]=[$('importForm').elements,$('importRows').querySelectorAll('input:not(:disabled)')];
   importSaving=true;setCourseBusy(true);
   $('saveImport').disabled=true;
@@ -371,7 +438,7 @@ $('saveImport').onclick=async()=>{
   }finally{
     importSaving=false;setCourseBusy(false);
     for(const control of [...formControls,...choices])control.disabled=false;
-    $('importRows').onchange();
+    updateImportActions();
     if(!importDialog.open)$('importCourses').focus();
   }
 };
@@ -384,7 +451,7 @@ function taskTiming(task,now=Date.now()){
 }
 let taskFilter='all',taskDateFilter='all',taskPage=1;
 let taskRange={start:'',end:''};
-const taskPageSize=8;
+const taskPageSize=6;
 const vietnamDate=(value,offset=0)=>new Date(value+420*60000+offset*86400000).toISOString().slice(0,10);
 const taskDueDate=task=>task.deadline?vietnamDate(Date.parse(task.deadline)):'';
 function closeTaskFilterMenus(){
@@ -497,12 +564,12 @@ $('allOverdue').onclick=()=>{
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
 const expNotice=$('checkReward');
 const levelDialog=$('levelUpDialog');
-const badgeNotice=$('badgeNotice');
-const badgeMark=badgeNotice.querySelector('.badge-notice-icon');
-let expNoticeTimer,badgeNoticeTimer;
-let pendingBadges=[],visibleBadges=[];
-icon(badgeMark,'badge');
-badgeNotice.onclick=()=>badgeNotice.hidden=true;
+const badgeRewardDialog=$('badgeRewardDialog');
+let expNoticeTimer;
+let pendingBadges=[],activeRewardBadge=null;
+function enqueueBadges(codes){
+  pendingBadges=[...new Set([...pendingBadges,...codes.filter(code=>code!==activeRewardBadge)])];
+}
 
 function sparkBurst(target,count,delay=0){
   if(reducedMotion.matches)return;
@@ -548,12 +615,14 @@ async function reward(saved,label){
   }
   await refreshExp();
   if(badges.length){
-    pendingBadges=[...new Set([...pendingBadges,...badges])];
+    enqueueBadges(badges);
     announceBadges();
   }
 }
 $('continuePlay').onclick=()=>$('levelUpDialog').close();
 levelDialog.addEventListener('close',()=>announceBadges());
+$('continueBadge').onclick=()=>badgeRewardDialog.close();
+badgeRewardDialog.addEventListener('close',()=>{activeRewardBadge=null;announceBadges();});
 const alertDialog=$('reminderAlert');
 let activeReminder=null;
 const snoozeKey=id=>'miteoko:snooze:'+id;
@@ -623,7 +692,7 @@ function paint(){
   $('install').hidden=Boolean(installed);
   list();taskList();timetable();setCourseBusy(courseBusy);
   renderProgress();
-  if(!badgeNotice.hidden)paintBadgeNotice();
+  if(activeRewardBadge)paintBadgeReward();
   if($('courseEditor').open)courseLabels();
 }
 async function refresh(){rows=await api('reminders');loaded=true;list();}
@@ -776,30 +845,45 @@ function renderCalendar(){
     if(key===selectedDay)select(button,key,date,row);
   }
 }
-function paintBadgeNotice(){
-  const names=visibleBadges.map(badge=>badge.name[lang]);
-  $('badgeNoticeText').textContent=names.join(lang==='ja'?'、':', ');
+function paintBadgeReward(){
+  const badge=progress?.badges?.find(item=>item.code===activeRewardBadge);
+  if(!badge)return;
+  $('badgeRewardArt').replaceChildren(makeBadgeArt(badge,true));
+  $('badgeRewardName').textContent=badge.name[lang];
+  $('badgeRewardDescription').textContent=badge.tiers[badge.level-1]?.description[lang]??'';
 }
-function announceBadges(){
-  if(levelDialog.open||!pendingBadges.length)return;
-  const badges=pendingBadges.map(code=>progress?.badges?.find(badge=>badge.code===code)).filter(Boolean);
-  pendingBadges=pendingBadges.filter(code=>!badges.some(badge=>badge.code===code));
-  if(!badges.length)return;
-  visibleBadges=badgeNotice.hidden?badges:[...visibleBadges,...badges];
-  paintBadgeNotice();
-  badgeNotice.hidden=false;
+async function announceBadges(){
+  if(levelDialog.open||badgeRewardDialog.open||activeRewardBadge||!pendingBadges.length)return;
+  const index=pendingBadges.findIndex(code=>progress?.badges?.some(badge=>badge.code===code));
+  if(index<0)return;
+  activeRewardBadge=pendingBadges.splice(index,1)[0];
+  await preloadBadgeImage(activeRewardBadge);
+  if(levelDialog.open||!progress?.badges?.some(badge=>badge.code===activeRewardBadge)){
+    pendingBadges.unshift(activeRewardBadge);
+    activeRewardBadge=null;
+    return;
+  }
+  paintBadgeReward();
+  badgeRewardDialog.showModal();
   playFireworks('badge');
-  sparkBurst(badgeMark,16);
-  clearTimeout(badgeNoticeTimer);
-  badgeNoticeTimer=setTimeout(()=>badgeNotice.hidden=true,6000);
+  sparkBurst($('badgeRewardArt'),22);
 }
 const badgeArt={heartbeat:'heartbeat',deadline:'deadline',aura:'exp',hello:'push',opening:'import',journey:'google'};
+const badgeImageLoads=new Map();
+function preloadBadgeImage(code){
+  if(!badgeImageLoads.has(code)){
+    const image=new Image();
+    image.src='/badge-art/'+badgeArt[code]+'.png';
+    badgeImageLoads.set(code,image.decode().catch(()=>{}));
+  }
+  return badgeImageLoads.get(code);
+}
 function roundedStar(){
   const star=element('span');star.className='badge-star';
   star.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.25c.4 0 .76.22 .94.58l2.42 4.92 5.43.79c.94.14 1.31 1.29.63 1.95l-3.93 3.83.93 5.41c.16.94-.82 1.65-1.66 1.21L12 18.39l-4.86 2.55c-.84.44-1.82-.27-1.66-1.21l.93-5.41-3.93-3.83c-.68-.66-.31-1.81.63-1.95l5.43-.79 2.42-4.92c.18-.36.54-.58.94-.58Z"/></svg>';
   return star;
 }
-function makeBadgeArt(badge){
+function makeBadgeArt(badge,eager=false){
   const visual=element('span');visual.className='badge-visual badge-visual--'+badge.code+(badge.tiers.length===1?' badge-visual--single':'');
   visual.dataset.earned=String(badge.level>0);
   const art=badgeArt[badge.code];
@@ -807,12 +891,12 @@ function makeBadgeArt(badge){
     for(const part of ['circle','dot']){
       const ornament=document.createElement('img');
       ornament.className='badge-ornament badge-ornament--'+position+' badge-ornament--'+part;
-      ornament.src='/badge-art/'+art+'-'+part+'.svg';ornament.alt='';ornament.loading='lazy';ornament.decoding='async';
+      ornament.src='/badge-art/'+art+'-'+part+'.svg';ornament.alt='';ornament.loading='eager';ornament.decoding='async';
       visual.append(ornament);
     }
   }
   const image=document.createElement('img');image.className='badge-art-image';
-  image.src='/badge-art/'+art+'.png';image.alt='';image.loading='lazy';image.decoding='async';visual.append(image);
+  image.src='/badge-art/'+art+'.png';image.alt='';image.loading='eager';image.decoding=eager?'sync':'async';visual.append(image);
   if(badge.tiers.length>1){
     const rank=element('span');rank.className='badge-rank';
     for(let index=0;index<3;index++){
@@ -891,8 +975,9 @@ async function refreshExp(){
   progressLoading=true;$('retryBadges').disabled=true;
   try{progress=await api('levels');}catch{progress=null;$('status').textContent=t('failed');}
   finally{progressLoading=false;$('retryBadges').disabled=false;}
-  if(progress?.new_badges?.length)pendingBadges=[...new Set([...pendingBadges,...progress.new_badges])];
+  if(progress?.new_badges?.length)enqueueBadges(progress.new_badges);
   renderProgress();
+  for(const badge of progress?.badges??[])preloadBadgeImage(badge.code);
   announceBadges();
 }
 function formatClock(value){
@@ -933,7 +1018,7 @@ function showView(){
     if(a.hash==='#'+current.id)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');
   });
   if(current.id==='growth'){
-    badgeNotice.hidden=true;refreshExp();
+    refreshExp();
   }
   if(current.id==='reminders')selectReminderTab(location.hash==='#schedule'?'schedule':'reminder');
   window.scrollTo(0,0);

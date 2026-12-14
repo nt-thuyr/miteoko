@@ -108,7 +108,7 @@ export function createRequestHandler(db, { auth = false } = {}) {
         return send(200,{ok:true,new_badges:newlyEarned});
       }
       if (req.method==='GET' && url.pathname==='/api/courses'){
-        const rows=await db.prepare('SELECT id,name,weekday,starts,ends,version,week_starts FROM courses WHERE user_id=? ORDER BY (weekday+6)%7,starts,id').all(currentUser());
+        const rows=await db.prepare('SELECT id,name,weekday,starts,ends,version,week_starts,start_date,end_date FROM courses WHERE user_id=? ORDER BY (weekday+6)%7,starts,id').all(currentUser());
         return send(200,rows.map(readCourseWeeks));
       }
       if (req.method==='POST' && url.pathname==='/api/courses/import'){
@@ -167,7 +167,7 @@ export function createRequestHandler(db, { auth = false } = {}) {
         const id = courseMatch[1] ? Number(courseMatch[1]) : null;
         if (id !== null && (!Number.isSafeInteger(id) || id < 1)) throw new InputError('ID không hợp lệ.');
         if (req.method==='GET' && id!==null) {
-          const row=await db.prepare('SELECT id,name,weekday,starts,ends,version,week_starts FROM courses WHERE user_id=? AND id=?').get(currentUser(),id);
+          const row=await db.prepare('SELECT id,name,weekday,starts,ends,version,week_starts,start_date,end_date FROM courses WHERE user_id=? AND id=?').get(currentUser(),id);
           return row?send(200,readCourseWeeks(row)):send(404,{error:'Không tìm thấy môn học.'});
         }
         if (req.method==='DELETE' && id!==null)
