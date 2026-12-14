@@ -1,0 +1,46 @@
+- generic [active] [ref=e1]:
+  - banner [ref=e2]:
+    - generic [ref=e3]:
+      - link "MiteOko" [ref=e4] [cursor=pointer]:
+        - /url: "#home"
+      - group [ref=e7]:
+        - generic "Khách" [ref=e8] [cursor=pointer]: G
+  - main [ref=e9]:
+    - navigation "MiteOko" [ref=e10]:
+      - link "Trang chủ" [ref=e11] [cursor=pointer]:
+        - /url: "#home"
+      - link "Lịch nhắc" [ref=e15] [cursor=pointer]:
+        - /url: "#reminders"
+      - link "Nhiệm vụ" [ref=e19] [cursor=pointer]:
+        - /url: "#missions"
+      - link "Thành tựu" [ref=e23] [cursor=pointer]:
+        - /url: "#growth"
+    - generic [ref=e27]:
+      - generic [ref=e29]:
+        - generic [ref=e30]: Thứ Hai, 14 tháng 12
+        - heading "Trang chủ" [level=1] [ref=e31]
+      - region "EXP" [ref=e32]:
+        - generic [ref=e33]:
+          - generic [ref=e34]:
+            - generic [ref=e35]: Tiến độ của bạn
+            - strong [ref=e36]: Lv …
+          - generic [ref=e37]: … EXP
+        - progressbar [ref=e38]
+        - link "Xem thành tựu" [ref=e39] [cursor=pointer]:
+          - /url: "#growth"
+      - generic [ref=e40]:
+        - generic [ref=e41]:
+          - generic [ref=e42]:
+            - heading "Hôm nay" [level=2] [ref=e43]
+            - link "Xem tất cả" [ref=e44] [cursor=pointer]:
+              - /url: "#reminders"
+          - paragraph [ref=e46]: Chưa có lịch hôm nay.
+        - generic [ref=e47]:
+          - generic [ref=e48]:
+            - heading "Cần chú ý" [level=2] [ref=e49]
+            - link "Nhiệm vụ" [ref=e50] [cursor=pointer]:
+              - /url: "#missions"
+          - paragraph [ref=e52]: Không có deadline gấp.
+    - button "Tạo nhiệm vụ" [ref=e53] [cursor=pointer]
+  - generic:
+    - status: Không tải được dữ liệu. Hãy thử lại.
