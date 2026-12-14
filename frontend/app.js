@@ -996,6 +996,33 @@ function chooseTree(index){
 }
 $('currentTree').onclick=()=>chooseTree(null);
 $('closeForest').onclick=()=>$('forestDialog').close();
+const forestList=$('forestList'),forestTrack=$('forestTrack'),forestThumb=$('forestThumb');
+function syncForestScroll(){
+  const {clientHeight,scrollHeight,scrollTop}=forestList;
+  forestTrack.hidden=!clientHeight||scrollHeight<=clientHeight;
+  if(forestTrack.hidden)return;
+  const track=forestTrack.clientHeight;
+  const height=Math.min(track,Math.max(36,track*clientHeight/scrollHeight));
+  forestThumb.style.height=height+'px';
+  forestThumb.style.top=(track-height)*scrollTop/(scrollHeight-clientHeight)+'px';
+}
+forestList.addEventListener('scroll',syncForestScroll);
+new ResizeObserver(syncForestScroll).observe(forestList);
+let thumbOffset=0;
+function dragForest(event){
+  if(!forestTrack.hasPointerCapture(event.pointerId))return;
+  const distance=forestTrack.clientHeight-forestThumb.offsetHeight;
+  if(distance<=0)return;
+  const y=event.clientY-forestTrack.getBoundingClientRect().top-thumbOffset;
+  forestList.scrollTop=y/distance*(forestList.scrollHeight-forestList.clientHeight);
+}
+forestTrack.onpointerdown=event=>{
+  if(event.button!==0||!event.isPrimary)return;
+  thumbOffset=event.target===forestThumb?event.clientY-forestThumb.getBoundingClientRect().top:forestThumb.offsetHeight/2;
+  forestTrack.setPointerCapture(event.pointerId);
+  dragForest(event);
+};
+forestTrack.onpointermove=dragForest;
 $('openForest').onclick=()=>{
   const history=forestWeeks(progress.weekly_levels);
   const list=$('forestList');
@@ -1023,7 +1050,11 @@ $('openForest').onclick=()=>{
     list.append(button);
   }
   $('forestDialog').showModal();
-  list.querySelector('[aria-pressed="true"]').focus();
+  list.scrollTop=0;
+  syncForestScroll();
+  const selected=list.querySelector('[aria-pressed="true"]');
+  selected.focus({preventScroll:true});
+  selected.scrollIntoView({block:'nearest',behavior:'instant'});
 };
 
 function drawTree(weeks,index,scene=treeScene){

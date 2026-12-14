@@ -113,7 +113,10 @@
   <dialog id="forestDialog" aria-labelledby="forestTitle">
     <div class="section-head"><h2 id="forestTitle" data-t="myForest"></h2><button type="button" class="icon" data-icon="close" data-label="close" id="closeForest"></button></div>
     <p data-t="forestHint"></p>
-    <div id="forestList"></div>
+    <div class="forest-scroll">
+      <div id="forestList" role="region" aria-labelledby="forestTitle" tabindex="0"></div>
+      <div id="forestTrack" aria-hidden="true" hidden><div id="forestThumb"></div></div>
+    </div>
   </dialog>
   <details open class="panel badge-collection" aria-labelledby="badgesTitle"><summary><h2 id="badgesTitle" data-t="badgesTitle"></h2></summary><p id="badgesStatus" role="status" data-t="badgeLoading"></p><button id="retryBadges" class="text-action" type="button" data-t="retry" hidden></button><ul id="badges" class="badge-list"></ul></details>
 </section>
