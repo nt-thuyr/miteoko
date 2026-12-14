@@ -53,7 +53,8 @@ export function createRequestHandler(db, { auth = false } = {}) {
   for(const [name,type] of Object.entries({
     'sw.js':'text/javascript','ui.js':'text/javascript','theme.js':'text/javascript','celebration.js':'text/javascript','notification-text.js':'text/javascript',
     'course-calendar.js':'text/javascript','timetable-import.js':'text/javascript',
-    'manifest.webmanifest':'application/manifest+json','logo.svg':'image/svg+xml','icon-192.png':'image/png','icon-512.png':'image/png'
+    'forest.mp3':'audio/mpeg','leaves.svg':'image/svg+xml',
+    'manifest.webmanifest':'application/manifest+json','meadow.svg':'image/svg+xml','logo.svg':'image/svg+xml','icon-192.png':'image/png','icon-512.png':'image/png'
   })) assets.set('/'+name,[name,type]);
   for(const weight of ['Regular','SemiBold']){
     const file='fonts/ChakraPetch-'+weight+'.ttf';
@@ -76,7 +77,7 @@ export function createRequestHandler(db, { auth = false } = {}) {
           req.headers.origin !== (process.env.APP_ORIGIN || `${protocol}//${req.headers.host}`)) return send(403,{error:'Nguồn yêu cầu không hợp lệ.'});
       if (req.method==='GET' && assets.has(url.pathname)) {
         const [file,type]=assets.get(url.pathname);
-        res.writeHead(200,{'Content-Type':type+'; charset=utf-8'});
+        res.writeHead(200,{'Content-Type':type==='audio/mpeg'?type:type+'; charset=utf-8'});
         return res.end(readFileSync(new URL('../frontend/'+file,import.meta.url)));
       }
       if(url.pathname==='/api/dev/levels')return await serveDemo(req,res);

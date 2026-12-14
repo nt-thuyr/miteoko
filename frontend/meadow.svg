@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="440" height="220">
+  <defs>
+    <path id="grass" d="M0 0Q-3-6-8-6L-2-4Q-3-9 0-11L2-4Q5-8 9-7L3 0Z"/>
+    <g id="flower">
+      <ellipse cy="10" rx="10" ry="3" fill="#789f34" opacity=".45"/>
+      <path fill="#578632" d="M0 10Q-9 11-10 4Q-4 3-1 8V0H1V8Q5 2 10 4Q9 11 0 10"/>
+      <path d="M0-4C-7-10-10-2-5 0C-10 6-2 9 0 4C5 9 10 3 5 0C10-6 3-10 0-4"/>
+      <circle r="2.6" fill="#eda635"/>
+    </g>
+  </defs>
+  <g fill="#86b737" opacity=".65">
+    <use href="#grass" x="24" y="29"/><use href="#grass" x="107" y="64"/>
+    <use href="#grass" x="204" y="18"/><use href="#grass" x="274" y="58"/>
+    <use href="#grass" x="365" y="27"/><use href="#grass" x="412" y="91"/>
+    <use href="#grass" x="46" y="123"/><use href="#grass" x="138" y="151"/>
+    <use href="#grass" x="228" y="114"/><use href="#grass" x="311" y="136"/>
+    <use href="#grass" x="390" y="191"/><use href="#grass" x="254" y="201"/>
+    <use href="#grass" x="64" y="192"/>
+  </g>
+  <g fill="#dfef79">
+    <use href="#grass" x="53" y="81"/><use href="#grass" x="158" y="202"/>
+    <use href="#grass" x="349" y="96"/><use href="#grass" x="204" y="155"/>
+  </g>
+  <g fill="#fffce5">
+    <use href="#flower" x="166" y="78"/><use href="#flower" x="336" y="168"/>
+    <use href="#flower" x="185" y="72" fill="#ffeb63"/>
+    <use href="#flower" x="320" y="181" fill="#bdeafa"/>
+  </g>
+</svg>

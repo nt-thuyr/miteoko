@@ -4,7 +4,7 @@ import {bindTheme} from './theme.js';
 import {playFireworks} from './celebration.js';
 import {courseMeetsInWeek,courseMeetsOnDate,coursesOverlap,dateAfter,dayMs,mondayOf,isEveReminder,reminderDay} from './course-calendar.js';
 import {parseTimetable} from './timetable-import.js';
-import {branchExp,branchesAt,forestWeeks,weeksPerTree} from './forest.js';
+import {branchExp,treeArt,tips,playNature,forestWeeks,weeksPerTree} from './forest.js';
 const $=id=>document.getElementById(id);
 const demoMode=location.pathname==='/dev'||location.pathname==='/dev/';
 let use12Hours=localStorage.getItem('miteoko-hour-format')==='12';
@@ -828,44 +828,6 @@ function taskList(){
   renderHome();
 }
 async function refreshTasks(){tasks=await api('tasks');tasksLoaded=true;taskList();}
-let selectedDay='';
-function renderCalendar(){
-  const grid=$('activityGrid'),detail=$('activityDetail');
-  grid.replaceChildren();detail.textContent='';
-  if(!progress?.today)return;
-  const start=Date.parse(progress.current_week)-77*86400000;
-  const activity=new Map(progress.activity.map(row=>[row.date,row]));
-  const first=new Date(start).toISOString().slice(0,10);
-  if(selectedDay<first || selectedDay>progress.today)selectedDay=progress.today;
-  const dates=new Intl.DateTimeFormat(lang,{weekday:'long',day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
-  const months=new Intl.DateTimeFormat(lang,{month:'numeric',timeZone:'UTC'});
-  function select(button,key,date,row){
-    grid.querySelector('[aria-pressed="true"]')?.setAttribute('aria-pressed','false');
-    button.setAttribute('aria-pressed','true');selectedDay=key;
-    const metrics=element('dl');
-    for(const [name,value] of [[t('dailyTasks'),row?.tasks??0],[t('dailyChecks'),row?.checks??0]]){
-      metrics.append(element('dt',name),element('dd',String(value)));
-    }
-    detail.replaceChildren(element('h3',dates.format(date)),element('strong',(row?.points??0)+' EXP'),metrics);
-  }
-  for(let i=0;i<84;i++){
-    const date=new Date(start+i*86400000),key=date.toISOString().slice(0,10);
-    const column=2+Math.floor(i/7),weekday=i%7;
-    if(!weekday && (!i || date.getUTCDate()<=7)){
-      const month=element('small',months.format(date));month.style.gridArea='1 / '+column;grid.append(month);
-    }
-    if(i<7){
-      const name=element('small',day((weekday+1)%7));name.style.gridArea=(weekday+2)+' / 1';grid.append(name);
-    }
-    const row=activity.get(key),count=(row?.tasks??0)+(row?.checks??0);
-    const button=element('button');button.type='button';button.className='activity-day';
-    button.style.gridArea=(weekday+2)+' / '+column;button.dataset.count=Math.min(count,4);
-    const label=dates.format(date)+': '+(row?.tasks??0)+' '+t('tasksDone')+', '+(row?.checks??0)+' '+t('checksDone')+', '+(row?.points??0)+' EXP';
-    button.disabled=key>progress.today;button.title=label;button.setAttribute('aria-label',label);
-    button.setAttribute('aria-pressed','false');button.onclick=()=>select(button,key,date,row);grid.append(button);
-    if(key===selectedDay)select(button,key,date,row);
-  }
-}
 function paintBadgeReward(){
   const badge=progress?.badges?.find(item=>item.code===activeRewardBadge);
   if(!badge)return;
@@ -984,144 +946,95 @@ if(demoMode){
   }
   $('notify').hidden=true;
 }
-const branchY=i=>280-i*60;
-const branchLabel=count=>t('branchCount').replace('{n}',count).replace('{max}',weeksPerTree);
-let treeIndex=null,selectedWeek='';
+let treeIndex=null,selectedWeek='',stopSound;
 const treeScene=document.querySelector('.tree-scene svg');
-function chooseTree(index){
-  treeIndex=index;
-  selectedWeek='';
-  $('forestDialog').close();
-  renderWeeklyHistory();
+const compact=matchMedia('(max-width:850px)');
+const info=document.querySelector('.tree-info');
+function placeInfo(){
+  $('weekDialog').close();
+  $(compact.matches?'weekDialog':'weekSlot').append(info);
 }
-$('currentTree').onclick=()=>chooseTree(null);
-$('closeForest').onclick=()=>$('forestDialog').close();
-const forestList=$('forestList'),forestTrack=$('forestTrack'),forestThumb=$('forestThumb');
-function syncForestScroll(){
-  const {clientHeight,scrollHeight,scrollTop}=forestList;
-  forestTrack.hidden=!clientHeight||scrollHeight<=clientHeight;
-  if(forestTrack.hidden)return;
-  const track=forestTrack.clientHeight;
-  const height=Math.min(track,Math.max(36,track*clientHeight/scrollHeight));
-  forestThumb.style.height=height+'px';
-  forestThumb.style.top=(track-height)*scrollTop/(scrollHeight-clientHeight)+'px';
-}
-forestList.addEventListener('scroll',syncForestScroll);
-new ResizeObserver(syncForestScroll).observe(forestList);
-let thumbOffset=0;
-function dragForest(event){
-  if(!forestTrack.hasPointerCapture(event.pointerId))return;
-  const distance=forestTrack.clientHeight-forestThumb.offsetHeight;
-  if(distance<=0)return;
-  const y=event.clientY-forestTrack.getBoundingClientRect().top-thumbOffset;
-  forestList.scrollTop=y/distance*(forestList.scrollHeight-forestList.clientHeight);
-}
-forestTrack.onpointerdown=event=>{
-  if(event.button!==0||!event.isPrimary)return;
-  thumbOffset=event.target===forestThumb?event.clientY-forestThumb.getBoundingClientRect().top:forestThumb.offsetHeight/2;
-  forestTrack.setPointerCapture(event.pointerId);
-  dragForest(event);
-};
-forestTrack.onpointermove=dragForest;
-$('openForest').onclick=()=>{
-  const history=forestWeeks(progress.weekly_levels);
-  const list=$('forestList');
-  list.replaceChildren();
-  const dates=new Intl.DateTimeFormat(lang,{day:'numeric',month:'numeric',year:'numeric',timeZone:'UTC'});
-  const latest=Math.floor((history.length-1)/weeksPerTree);
-  for(let i=latest;i>=0;i--){
-    const weeks=history.slice(i*weeksPerTree,(i+1)*weeksPerTree);
-    const button=element('button');
-    button.type='button';
-    button.setAttribute('aria-pressed',String(i===(treeIndex??latest)));
-    const preview=treeScene.cloneNode(true);
-    preview.querySelector('defs').remove();
-    drawTree(weeks,weeks.length-1,preview);
-    for(const node of preview.querySelectorAll('[id]'))node.removeAttribute('id');
-    const period=dates.formatRange(new Date(weeks[0].week_start),new Date(dateAfter(weeks.at(-1).week_start,6)));
-    const points=weeks.reduce((sum,week)=>sum+week.points,0);
-    const count=branchesAt(weeks).length;
-    button.dataset.full=String(count===weeksPerTree);
-    const stats=element('span');
-    stats.append(element('b',branchLabel(count)),element('b','+'+points+' EXP'));
-    button.append(preview,element('strong',t('treeName').replace('{n}',i+1)+(i===latest?' ('+t('growing')+')':'')),
-      element('small',period),stats);
-    button.onclick=()=>chooseTree(i===latest?null:i);
-    list.append(button);
-  }
-  $('forestDialog').showModal();
-  list.scrollTop=0;
-  syncForestScroll();
-  const selected=list.querySelector('[aria-pressed="true"]');
-  selected.focus({preventScroll:true});
-  selected.scrollIntoView({block:'nearest',behavior:'instant'});
-};
+placeInfo();
+compact.addEventListener('change',placeInfo);
+$('closeWeek').onclick=()=>$('weekDialog').close();
 
-function drawTree(weeks,index,scene=treeScene){
-  const branches=scene.querySelector('#treeBranches'),canopy=scene.querySelector('#treeCanopy');
-  branches.replaceChildren();
-  canopy.replaceChildren();
-  function svg(tag,attributes){
-    const node=document.createElementNS('http://www.w3.org/2000/svg',tag);
-    for(const [key,value] of Object.entries(attributes))node.setAttribute(key,value);
-    (tag==='path'?branches:canopy).append(node);
-    return node;
-  }
-  const earned=branchesAt(weeks,index);
-  const crownY=earned.length?260-(earned.length-1)*56:289;
-  scene.querySelector('#treeStem').setAttribute('d',`M285 ${crownY} Q281 348 241 377 Q267 386 284 376 Q300 389 316 376 Q340 386 359 377 Q317 348 315 ${crownY}Z`);
-  scene.querySelector('#treeHeartwood').setAttribute('d',`M293 ${crownY} Q289 352 263 373 Q292 361 304 376 Q310 368 332 374 Q310 352 306 ${crownY}Z`);
-  for(const [i,week] of earned.entries()){
-    const y=branchY(i),side=i%2?1:-1,x=300+side*106;
-    const path=`M300 ${Math.min(299,y+54)} Q${300+side*69} ${y+56} ${x} ${y}`;
-    svg('path',{d:path,fill:'none',stroke:'#b56342','stroke-width':17,'stroke-linecap':'round'});
-    svg('path',{d:path,fill:'none',stroke:'#f6ac63','stroke-width':9,'stroke-linecap':'round'});
-    const scale=0.88;
-    const tip=svg('g',{transform:`translate(${x} ${y})`});
-    tip.append(svg('use',{href:'#treeLeaves',transform:`scale(${scale})`}));
-    if(week.points>week.total_exp%100)svg('use',{href:'#treeFlower',x,y:y-19});
-    if(i===earned.length-1)svg('use',{href:'#treeSpark',x:x+side*35,y:y-12});
-  }
-  const crown=svg('g',{transform:`translate(300 ${crownY})`});
-  crown.append(svg('use',{href:'#treeLeaves',transform:earned.length?'scale(1.16 1)':'scale(.56)'}));
-  for(let i=0;i<earned.length;i++){
-    const [x,y]=[[300,-45],[257,-14],[339,-20],[302,3],[326,-45]][i];
-    svg('use',{href:'#treeFlower',x,y:crownY+y});
+function setSound(enabled){
+  stopSound?.();
+  stopSound=enabled?playNature(()=>setSound(false)):null;
+  $('natureSound').setAttribute('aria-pressed',String(!!stopSound));
+}
+$('natureSound').onclick=()=>setSound(!stopSound);
+window.addEventListener('pagehide',()=>setSound(false));
+$('openForest').onclick=()=>{
+  location.hash='forest';
+  setSound(true);
+};
+function backToGarden(){
+  location.hash='growth';
+  requestAnimationFrame(()=>$('weeklyHistory').scrollIntoView({block:'center'}));
+}
+$('backForest').onclick=backToGarden;
+
+function renderForest(history){
+  const grove=$('grove'),count=Math.ceil(history.length/weeksPerTree);
+  const scale=Math.min(1,innerWidth/500);
+  grove.style.zoom=scale;
+  $('meadow').style.setProperty('--tile-width',440*scale+'px');
+  $('meadow').style.setProperty('--tile-height',220*scale+'px');
+  const columns=Math.max(1,Math.min(Math.ceil(Math.sqrt(count)),Math.floor((innerWidth/scale-50)/220)));
+  const rows=Math.ceil(count/columns);
+  grove.style.width=columns*220+50+'px';
+  grove.style.height=rows*110+90+'px';
+  grove.replaceChildren();
+  for(let i=0;i<count;i++){
+    const row=Math.floor(i/columns),col=i%columns;
+    const button=element('button');
+    const weeks=history.slice(i*weeksPerTree,(i+1)*weeksPerTree);
+    button.style.left=(col*220+(row%2?110:0))+'px';
+    button.style.top=row*110+'px';
+    button.title=t('treeName').replace('{n}',i+1);
+    button.setAttribute('aria-label',button.title);
+    button.innerHTML=`<svg viewBox="140 0 320 410" aria-hidden="true">${treeArt(weeks,i)}</svg>`;
+    button.onclick=()=>{
+      treeIndex=i;
+      selectedWeek='';
+      renderWeeklyHistory();
+      backToGarden();
+    };
+    grove.append(button);
   }
 }
+window.addEventListener('resize',()=>{
+  if(!$('forest').hidden)renderForest(forestWeeks(progress?.weekly_levels??[]));
+});
 
 function renderWeeklyHistory(){
   const history=forestWeeks(progress?.weekly_levels??[]);
+  if(!$('forest').hidden)renderForest(history);
   $('weeklyHistory').hidden=!history.length;
   if(!history.length)return;
   const latest=Math.floor((history.length-1)/weeksPerTree);
   if(treeIndex>=latest)treeIndex=null;
   const index=treeIndex??latest;
   const weeks=history.slice(index*weeksPerTree,(index+1)*weeksPerTree);
-  $('currentTree').hidden=index===latest;
-  $('firstWeek').hidden=history.length!==1;
+  $('treeNumber').textContent=t('treeName').replace('{n}',index+1);
+  $('prevTree').disabled=index===0;
+  $('nextTree').disabled=index===latest;
+  $('prevTree').onclick=()=>{treeIndex=index-1;renderWeeklyHistory();};
+  $('nextTree').onclick=()=>{treeIndex=index+1;renderWeeklyHistory();};
+  treeScene.innerHTML=treeArt(weeks,index);
   const dates=new Intl.DateTimeFormat(lang,{day:'numeric',month:'numeric',year:'numeric',timeZone:'UTC'});
   const short=new Intl.DateTimeFormat(lang,{day:'numeric',month:'numeric',timeZone:'UTC'});
   const list=$('weekList');
   list.replaceChildren();
-  function show(index){
-    const week=weeks[index];
-    const count=branchesAt(weeks,index).length;
-    $('treeNumber').replaceChildren(t('treeName').replace('{n}',(treeIndex??latest)+1),
-      element('span',t('treeWeek').replace('{n}',index+1).replace('{max}',weeksPerTree)),
-      element('span',branchLabel(count)));
+  function show(slot){
+    const week=weeks[slot];
     selectedWeek=week.week_start;
-    for(const [i,button] of Array.from(list.children).entries()){
-      button.setAttribute('aria-pressed',String(i===index));
-      button.classList.toggle('grown',i<=index && branchesAt(weeks,i).length===i+1);
+    Array.from(list.children).forEach((button,i)=>button.setAttribute('aria-pressed',String(i===slot)));
+    for(const crown of treeScene.querySelectorAll('.crown')){
+      crown.classList.toggle('highlight',Number(crown.dataset.week)===slot);
     }
-    drawTree(weeks,index);
     $('treeDate').textContent=dates.formatRange(new Date(selectedWeek),new Date(dateAfter(selectedWeek,6)));
-    $('treeLevel').textContent=t('level')+' '+week.level;
-    const message=week.points<branchExp?(selectedWeek===progress.current_week?'branchGoal':'missedBranch'):
-      count===weeksPerTree?'fullTree':week.points>week.total_exp%100?'grewLevel':'grewPoints';
-    $('gardenMessage').textContent=t(message).replace('{goal}',branchExp).replace('{level}',week.level)
-      .replace('{n}',branchExp-week.points);
     const stats=$('treeStats');
     stats.replaceChildren();
     for(const [key,value] of [['weeklyExp','+'+week.points],['totalExp',week.total_exp],['dailyTasks',week.tasks],['dailyChecks',week.checks]]){
@@ -1129,15 +1042,18 @@ function renderWeeklyHistory(){
     }
   }
   weeks.forEach((week,i)=>{
-    const start=week.week_start;
-    const label=start===progress.current_week?t('currentWeekLabel'):start===dateAfter(progress.current_week,-7)?
-      t('previousWeekLabel'):short.format(new Date(start));
-    const button=element('button',label);
-    button.type='button';
-    button.style.top=branchY(i)/420*100+'%';
-    button.setAttribute('aria-label',label+', '+dates.format(new Date(start)));
+    const grown=week.points>=branchExp;
+    const start=new Date(week.week_start);
+    const button=element('button',(grown?'✓ ':'')+short.format(start));
+    button.classList.toggle('grown',grown);
+    button.style.top=tips[i][1]/420*100+'%';
+    button.setAttribute('aria-label',dates.format(start)+', '+t(grown?'earnedCrown':'missingCrown'));
     button.onpointerenter=event=>{if(event.pointerType==='mouse')show(i);};
-    button.onfocus=button.onclick=()=>show(i);
+    button.onfocus=()=>show(i);
+    button.onclick=()=>{
+      show(i);
+      if(compact.matches)$('weekDialog').showModal();
+    };
     list.append(button);
   });
   const selected=weeks.findIndex(week=>week.week_start===selectedWeek);
@@ -1153,11 +1069,7 @@ function renderProgress(){
   $('homeLevel').textContent='Lv '+(progress?.level??'…');
   $('homeExp').textContent=(progress?.total_exp??'…')+' EXP';
   $('homeLevelBar').value=(progress?.total_exp??0)%100;
-  const weeks=progress?.weekly_levels??[];
-  const current=weeks.find(week=>week.week_start===progress?.current_week);
-  renderCalendar();
   renderWeeklyHistory();
-  $('weekSummary').textContent=current?t('weekActive').replace('{n}',current.days.filter(Boolean).length):'';
 }
 async function refreshExp(){
   progressLoading=true;$('retryBadges').disabled=true;
@@ -1199,8 +1111,24 @@ document.querySelectorAll('.clock-input').forEach(input=>{
 $('taskDeadline').addEventListener('input',()=>{$('taskDeadlineTime').disabled=!$('taskDeadline').value;});
 function showView(){
   const views=[...document.querySelectorAll('.view')];
-  const current=demoMode?$('growth'):views.find(view=>'#'+view.id===location.hash)??(location.hash==='#schedule'?$('reminders'):views[0]);
+  const current=location.hash==='#forest'?$('forest'):demoMode?$('growth'):views.find(view=>'#'+view.id===location.hash)??(location.hash==='#schedule'?$('reminders'):views[0]);
   views.forEach(view=>view.hidden=view!==current);
+  $('weekDialog').close();
+  if(current.id==='forest'){
+    renderForest(forestWeeks(progress?.weekly_levels??[]));
+    $('meadow').scrollTop=0;
+    $('backForest').focus();
+    const leafCount=innerWidth<650?5:9;
+    $('breeze').replaceChildren(...Array.from({length:leafCount},(_,i)=>{
+      const leaf=element('i');
+      const flight=14+Math.random()*9;
+      leaf.style.left=(i*38%97)+'%';
+      leaf.style.animationDelay=-flight*(i+Math.random()*.5)/leafCount+'s';
+      leaf.style.setProperty('--flight',flight+'s');
+      leaf.style.setProperty('--sway',4+Math.random()*4+'s');
+      return leaf;
+    }));
+  }else setSound(false);
   $('homeAdd').hidden=current.id!=='home';
   document.querySelectorAll('.views a').forEach(a=>{
     if(a.hash==='#'+current.id)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');

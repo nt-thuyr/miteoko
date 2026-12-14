@@ -63,62 +63,45 @@
 <section id="growth" class="view" hidden>
   <div class="intro"><div><span class="eyebrow" data-t="yourJourney">Hành trình của bạn</span><h1 data-t="growthNav">Thành tựu</h1></div></div>
   <div class="level-card"><div class="level-seal" aria-hidden="true">Lv<strong id="sealLevel">…</strong></div><div><h2 data-t="totalExp">Tổng EXP</h2><strong class="exp-score"><output id="expTotal">…</output> EXP</strong><progress id="levelBar" max="100" value="0" data-label="levelProgress"></progress><p id="levelCaption"></p></div></div>
-  <details open class="panel effort"><summary><h2 data-t="activityTitle"></h2></summary><p id="weekSummary" class="section-meta"></p><div class="activity-layout"><div><div id="activityGrid" class="activity-grid"></div><div class="activity-key"><span data-t="activityKey"></span><i data-count="0">0</i><i data-count="1">1</i><i data-count="2">2</i><i data-count="3">3</i><i data-count="4">4+</i></div></div><div class="day-panel"><div id="activityDetail" role="status" aria-atomic="true"></div><button class="icon exp-help" type="button" data-icon="help" data-label="expRules"></button></div></div></details>
   <details open class="panel garden" id="weeklyHistory" aria-labelledby="historyTitle" hidden>
     <summary><h2 id="historyTitle" data-t="weeklyProgress"></h2></summary>
     <div class="forest-actions">
+      <button id="prevTree" data-label="prevTree">‹</button>
       <strong id="treeNumber"></strong>
-      <button id="currentTree" class="text-action" type="button" data-t="currentTree" hidden></button>
-      <button id="openForest" class="secondary" type="button" data-t="myForest" aria-haspopup="dialog"></button>
+      <button id="nextTree" data-label="nextTree">›</button>
+      <button id="openForest" class="secondary" data-t="myForest"></button>
     </div>
     <div class="tree-layout">
       <div class="tree-scene">
-        <svg viewBox="0 0 600 420" aria-hidden="true">
-          <defs>
-            <g id="treeLeaves">
-              <path fill="#319f80" d="M-57 12C-86-7-59-53-32-50C-20-87 29-80 36-51C76-50 86 3 58 14C38 37-36 40-57 12"/>
-              <path fill="#70dc90" d="M-64 0Q-81-40-36-55Q-10-97 28-63Q73-65 70-14Q56 9 28 1Q3 26-27 7Q-47 16-64 0"/>
-              <path fill="#bcf481" d="M-60-26Q-58-52-33-54Q-11-91 25-62Q45-68 60-43Q37-49 29-31Q-2-49-24-25Q-44-37-60-26"/>
-              <path d="M-40-42l6 5m33-19 4 5m33 28 6-5" stroke="#f5ffb0" stroke-width="5" stroke-linecap="round"/>
-            </g>
-            <g id="treeFlower" fill="#ff92ac">
-              <circle cy="-8" r="7"/><circle cx="8" cy="-2" r="7"/><circle cx="5" cy="8" r="7"/><circle cx="-5" cy="8" r="7"/><circle cx="-8" cy="-2" r="7"/><circle fill="#ffe350" r="6"/>
-            </g>
-            <path id="treeSpark" d="M0-13Q2-2 10 0Q2 2 0 13Q-2 2-10 0Q-2-2 0-13" fill="#ffdf42"/>
-          </defs>
-          <ellipse cx="300" cy="384" rx="155" ry="20" fill="#309976"/>
-          <ellipse cx="300" cy="377" rx="143" ry="17" fill="#8de481"/>
-          <g id="treeBranches"></g>
-          <path id="treeStem" fill="#b56342"/>
-          <path id="treeHeartwood" fill="#f6ac63"/>
-          <g id="treeCanopy"></g>
-          <g fill="#422637"><ellipse cx="286" cy="324" rx="4" ry="6"/><ellipse cx="312" cy="324" rx="4" ry="6"/></g>
-          <path d="M293 332q6 10 12 0" stroke="#422637" stroke-width="3" stroke-linecap="round" fill="none"/>
-          <g fill="#ff8273"><ellipse cx="280" cy="334" rx="7" ry="4"/><ellipse cx="319" cy="334" rx="7" ry="4"/></g>
-          <use href="#treeFlower" x="214" y="371"/><use href="#treeFlower" x="385" y="377"/>
-          <use href="#treeSpark" x="158" y="88"/><use href="#treeSpark" x="435" y="120"/>
-          <use href="#treeSpark" x="184" y="325"/><use href="#treeSpark" x="410" y="308"/>
-        </svg>
+        <svg viewBox="0 0 600 420" aria-hidden="true"></svg>
         <div id="weekList"></div>
       </div>
-      <div class="tree-info" role="status" aria-atomic="true">
-        <strong id="treeLevel"></strong>
-        <h3 id="treeDate"></h3>
-        <p id="gardenMessage"></p>
-        <dl id="treeStats"></dl>
-      </div>
+      <div id="weekSlot"></div>
     </div>
-    <p id="firstWeek" class="section-meta" data-t="firstWeek" hidden></p>
+    <dialog id="weekDialog" aria-labelledby="treeDate">
+      <button class="icon" data-icon="close" data-label="close" id="closeWeek"></button>
+    </dialog>
+    <div class="tree-info" role="status" aria-atomic="true">
+      <h3 id="treeDate"></h3>
+      <dl id="treeStats"></dl>
+    </div>
   </details>
-  <dialog id="forestDialog" aria-labelledby="forestTitle">
-    <div class="section-head"><h2 id="forestTitle" data-t="myForest"></h2><button type="button" class="icon" data-icon="close" data-label="close" id="closeForest"></button></div>
-    <p data-t="forestHint"></p>
-    <div class="forest-scroll">
-      <div id="forestList" role="region" aria-labelledby="forestTitle" tabindex="0"></div>
-      <div id="forestTrack" aria-hidden="true" hidden><div id="forestThumb"></div></div>
-    </div>
-  </dialog>
   <details open class="panel badge-collection" aria-labelledby="badgesTitle"><summary><h2 id="badgesTitle" data-t="badgesTitle"></h2></summary><p id="badgesStatus" role="status" data-t="badgeLoading"></p><button id="retryBadges" class="text-action" type="button" data-t="retry" hidden></button><ul id="badges" class="badge-list"></ul></details>
+</section>
+<section class="view" id="forest" hidden>
+  <div id="meadow"><div id="grove"></div></div>
+  <div class="forest-bar">
+    <button id="backForest" data-icon="back" data-label="backGarden"></button>
+    <h1 data-t="myForest"></h1>
+    <button id="natureSound" data-label="natureSound" aria-pressed="false">
+      <svg aria-hidden="true" viewBox="0 0 24 24">
+        <path d="M9 17V6l11-2v11M9 9l11-2"/>
+        <ellipse cx="6" cy="17.5" rx="3" ry="2.5"/><ellipse cx="17" cy="15.5" rx="3" ry="2.5"/>
+        <path class="mute-slash" d="M3 3l18 18"/>
+      </svg>
+    </button>
+  </div>
+  <div id="breeze" aria-hidden="true"></div>
 </section>
 <button id="homeAdd" class="round-add new-task-button" type="button" aria-label="Tạo nhiệm vụ" data-label="newTask" data-icon="plus" hidden></button>
 </main>

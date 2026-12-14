@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {openStore} from '../backend/store.js';
 import {makeServer} from '../backend/server.js';
 import {request} from './helpers/request.js';
-import {branchesAt,forestWeeks,weeksPerTree} from '../frontend/forest.js';
+import {branchesAt,forestWeeks,treeArt,weeksPerTree} from '../frontend/forest.js';
 
 test('Mỗi tuần đạt 30 EXP mọc đúng một cành, không cộng dồn tuần thiếu',()=>{
   const weeks=[25,30,0,150].map(points=>({points}));
@@ -11,6 +11,16 @@ test('Mỗi tuần đạt 30 EXP mọc đúng một cành, không cộng dồn t
   const records=forestWeeks([{week_start:'2026-11-30',points:40},{week_start:'2026-12-28',points:30}]);
   assert.deepEqual(records.map(w=>w.points),[40,0,0,0,30]);
   assert.equal(records[weeksPerTree].week_start,'2026-12-28');
+});
+
+test('Tán lá giữ đúng vị trí tuần đạt mốc và bốn loại cây lặp theo thứ tự',()=>{
+  const weeks=[29,30,0,150].map(points=>({points}));
+  const art=treeArt(weeks,0);
+  assert.deepEqual([...art.matchAll(/data-week="(\d)"/g)].map(match=>match[1]),['1','3']);
+  assert.doesNotMatch(treeArt([{points:0}],0),/class="crown"/);
+  assert.equal((treeArt(Array(4).fill({points:30}),0).match(/class="crown"/g)??[]).length,4);
+  assert.equal(new Set([0,1,2,3].map(index=>treeArt(weeks,index))).size,4);
+  assert.equal(treeArt(weeks,4),art);
 });
 
 test('Demo chỉ đọc, không tạo phiên hoặc ghi dữ liệu vào ứng dụng',async t=>{
