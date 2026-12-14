@@ -179,27 +179,37 @@ export async function saveCourse(db, id, body, minute=currentMinute()) {
   });
 }
 
+// Keep writes inside the caller's transaction and bound SQLite bind parameters.
+async function insertRows(tx,sql,rows){
+  for(let i=0;i<rows.length;i+=100){
+    const chunk=rows.slice(i,i+100);
+    const placeholders='('+chunk[0].map(()=>'?').join(',')+')';
+    await tx.prepare(sql+' VALUES '+chunk.map(()=>placeholders).join(',')).run(...chunk.flat());
+  }
+}
+
 export async function importCourses(db,body){
   const entries=body?.courses;
   if(!Array.isArray(entries)||!entries.length||entries.length>60)
     throw new InputError('Chọn từ 1 đến 60 buổi học để nhập.');
   const courses=entries.map(row=>({...validateCourse(row),week_starts:validateWeekStarts(row.week_starts)}));
   return database(db).transaction(async tx=>{
-    const insert=tx.prepare('INSERT INTO courses(user_id,name,weekday,starts,ends,week_starts) VALUES (?,?,?,?,?,?)');
-    let added=0,duplicates=0;
+    const existing=(await tx.prepare('SELECT name,weekday,starts,ends,week_starts,start_date,end_date FROM courses WHERE user_id=?')
+      .all(currentUser())).map(readCourseWeeks);
+    const pending=[];
     for(const course of courses){
       const {name,weekday,starts,ends,week_starts}=course;
-      const overlaps=await checkCourseOverlap(tx,course,null);
+      const overlaps=existing.filter(other=>coursesOverlap(course,other));
       if(overlaps.some(existing=>existing.name===name&&existing.starts===starts&&existing.ends===ends&&
         JSON.stringify(existing.week_starts)===JSON.stringify(week_starts))){
-        duplicates++;
         continue;
       }
       if(overlaps.length)throw conflict('overlap','Giờ học trùng lịch đã có. Kiểm tra lại các buổi được chọn.');
-      await insert.run(currentUser(),name,weekday,starts,ends,JSON.stringify(week_starts));
-      added++;
+      existing.push(course);
+      pending.push([currentUser(),name,weekday,starts,ends,JSON.stringify(week_starts)]);
     }
-    return {added,duplicates};
+    await insertRows(tx,'INSERT INTO courses(user_id,name,weekday,starts,ends,week_starts)',pending);
+    return {added:pending.length,duplicates:courses.length-pending.length};
   });
 }
 
@@ -272,7 +282,7 @@ export async function saveTimetableReminders(db,body,minute=currentMinute(),grou
   return db.transaction(async db => {
     const courses=await db.prepare('SELECT id,starts FROM courses WHERE user_id=?').all(currentUser());
     if([...selected].some(id=>!courses.some(c=>c.id===id)))throw new InputError('Môn học không còn trong thời khóa biểu.');
-    const existing=await db.prepare('SELECT * FROM reminders WHERE user_id=? AND minutes_before IS NOT NULL AND group_id=?').all(currentUser(),group);
+    const existing=creating?[]:await db.prepare('SELECT * FROM reminders WHERE user_id=? AND minutes_before IS NOT NULL AND group_id=?').all(currentUser(),group);
     if(!creating && group!=='legacy' && !existing.length)throw conflict('stale','Cụm lịch này đã bị xóa.');
     const reminders=await db.prepare("SELECT id,course_id,time FROM reminders WHERE user_id=? AND kind='course'").all(currentUser());
     for(const c of courses.filter(c=>selected.has(c.id))){
@@ -283,11 +293,13 @@ export async function saveTimetableReminders(db,body,minute=currentMinute(),grou
     for(const r of existing){
       if(!selected.has(r.course_id))await db.prepare('DELETE FROM reminders WHERE id=?').run(r.id);
     }
+    const pending=[];
     for(const c of courses.filter(c=>selected.has(c.id))){
       const time=beforeClass(c.starts,lead),old=existing.find(r=>r.course_id===c.id);
-      if(!old)await db.prepare("INSERT INTO reminders(user_id,kind,time,days,course_id,effective_minute,minutes_before,group_id) VALUES (?,'course',?,0,?,?,?,?)").run(currentUser(),time,c.id,minute,lead,group);
+      if(!old)pending.push([currentUser(),'course',time,0,c.id,minute,lead,group]);
       else if(old.minutes_before!==lead)await db.prepare('UPDATE reminders SET time=?,minutes_before=?,effective_minute=? WHERE id=?').run(time,lead,minute,old.id);
     }
+    await insertRows(db,'INSERT INTO reminders(user_id,kind,time,days,course_id,effective_minute,minutes_before,group_id)',pending);
     return group;
   });
 }

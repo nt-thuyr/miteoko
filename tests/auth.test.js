@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import {Readable} from 'node:stream';
 import {openStore} from '../backend/store.js';
 import {makeServer} from '../backend/server.js';
+import {createClient} from '@libsql/client';
+import {initializeRemoteDatabase} from '../backend/remote-store.js';
+import {reminderDay} from '../frontend/course-calendar.js';
 
 function caller(server) {
   return async (path, cookie='', method='GET', body) => {
@@ -25,6 +28,34 @@ function caller(server) {
     return result;
   };
 }
+
+test('Guest imports 60 sessions and reads grouped reminders before creating any task',async t=>{
+  const client=createClient({url:'file::memory:'});
+  t.after(()=>client.close());
+  const request=caller(makeServer(await initializeRemoteDatabase(client),{auth:true}));
+  const {cookie}=await request('/api/auth/session');
+  const courses=Array.from({length:60},(_,i)=>({
+    name:'QLĐT '+i,weekday:i%6+1,starts:'00:30',ends:'01:30',
+    week_starts:[new Date(Date.UTC(2026,8,14+7*Math.floor(i/6))).toISOString().slice(0,10)]
+  }));
+  const imported=await request('/api/courses/import',cookie,'POST',{courses});
+  assert.deepEqual(imported.body,{added:60,duplicates:0,new_badges:['opening']});
+  const saved=(await request('/api/courses',cookie)).body;
+  const course_ids=saved.map(c=>c.id);
+  const group=await request('/api/timetable-reminders',cookie,'POST',{course_ids,minutes_before:60});
+  assert.equal(group.status,201);
+  const rows=(await request('/api/reminders',cookie)).body;
+  assert.equal(rows.length,60);
+  for(const row of rows){
+    const course=saved.find(c=>c.id===row.course_id);
+    assert.equal(row.group_id,group.body.group_id);
+    assert.equal(row.time,'23:30');
+    assert.equal(reminderDay(row,course),course.weekday-1);
+    assert.equal(reminderDay({...row,time:'00:30',minutes_before:0},course),course.weekday);
+  }
+  assert.deepEqual((await request('/api/tasks',cookie)).body,[]);
+  assert.deepEqual((await request('/api/reminders')).body,[]);
+});
 
 test('guest data stays private and first Google login claims it across devices',async()=>{
   const db=openStore(':memory:');

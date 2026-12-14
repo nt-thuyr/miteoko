@@ -2,7 +2,7 @@ import {lang,setLanguage,toggleLanguage,paintLanguageToggle,t,day,icon,element} 
 import {subject,notificationText} from './notification-text.js';
 import {bindTheme} from './theme.js';
 import {playFireworks} from './celebration.js';
-import {courseMeetsInWeek,courseMeetsOnDate,coursesOverlap,dateAfter,dayMs,mondayOf} from './course-calendar.js';
+import {courseMeetsInWeek,courseMeetsOnDate,coursesOverlap,dateAfter,dayMs,mondayOf,isEveReminder,reminderDay} from './course-calendar.js';
 import {parseTimetable} from './timetable-import.js';
 const $=id=>document.getElementById(id);
 let use12Hours=localStorage.getItem('miteoko-hour-format')==='12';
@@ -10,7 +10,7 @@ let tasks=[],taskEditing=null,progress=null;
 let progressLoading=true;
 let courseDeleting=null,courseEditing=null,courseVersion=null,coursesLoaded=false,courseBusy=false,reminderBusy=false;
 let courses=[],rows=[],items=[],editing=null,promptInstall,device,reminderPollOk=true,loaded=false;
-let account=null;
+let account=null,starting=true,tasksLoaded=false;
 function showAccount(){
   const authenticated=Boolean(account?.authenticated);
   $('googleLogin').hidden=authenticated;
@@ -61,7 +61,6 @@ let editingGroup=null;
 let scheduleWeek=null,lastHomeDate='';
 const vietnamNow=()=>new Date(Date.now()+420*60000);
 function relativeRows(group){return rows.filter(r=>r.minutes_before!=null&&r.group_id===group);}
-function isEveReminder(row,course){return row.minutes_before!=null&&row.time>course.starts;}
 function reminderRunsOn(row,date){
   const weekday=date.getUTCDay();
   if(row.kind==='daily')return true;
@@ -125,6 +124,13 @@ function action(name,title,click){
   const b=element('button');b.className='icon';icon(b,name,title);b.onclick=click;return b;
 }
 function hint(node,key){const p=element('p',t(key));p.className='hint';node.append(p);}
+function loadHint(node){
+  hint(node,starting?'loading':'failed');
+  if(!starting){
+    const retry=element('button',t('retry'));
+    retry.type='button';retry.onclick=()=>location.reload();node.append(retry);
+  }
+}
 function askConfirmation(title,message){
   const dialog=$('actionDialog');
   if(dialog.open)return Promise.resolve(false);
@@ -139,7 +145,8 @@ function askConfirmation(title,message){
 $('actionCancel').onclick=()=>$('actionDialog').close('cancelled');
 function list(){
   $('list').replaceChildren();
-  if(!rows.length)hint($('list'),loaded?'noList':'failed');
+  if(!loaded||!coursesLoaded){loadHint($('list'));return;}
+  if(!rows.length)hint($('list'),'noList');
   for(const row of rows){
     const grouped=row.minutes_before!=null;
     const relative=grouped?relativeRows(row.group_id):[];
@@ -154,7 +161,7 @@ function list(){
       const c=courseFor(r);
       if(c){
         const detail=element('small'),time=element('span',formatClock(r.time));time.className='reminder-time';
-        detail.append(document.createTextNode(subject(c.name,lang)+', '+day(reminderDay(r))+' '),time);info.append(detail);
+        detail.append(document.createTextNode(subject(c.name,lang)+', '+day(reminderDay(r,c))+' '),time);info.append(detail);
       }
     }
     actions.append(action('edit',t('edit')+' '+title,()=>open(row)),action('remove',t('remove')+' '+title,async()=>{
@@ -187,7 +194,7 @@ function timetable(){
     const format=new Intl.DateTimeFormat(lang,{day:'numeric',month:'numeric',year:'numeric',timeZone:'UTC'});
     $('scheduleWeekLabel').textContent=format.format(new Date(week))+' – '+format.format(new Date(dateAfter(week,6)));
   }
-  if(!coursesLoaded){hint(root,'failed');return;}
+  if(!coursesLoaded){loadHint(root);return;}
   if(!courses.length){hint(root,'noCourses');return;}
   const active=courses.filter(course=>courseMeetsInWeek(course,new Date(week)));
   if(!active.length){hint(root,'emptyScheduleWeek');return;}
@@ -421,7 +428,11 @@ $('saveImport').onclick=async()=>{
   try{
     const saved=await api('courses/import','POST',{courses:selected});
     const {added}=saved;
-    courses=await api('courses');
+    try{courses=await api('courses');}
+    catch{
+      coursesLoaded=false;timetable();list();$('add').disabled=true;
+      importDialog.close();$('status').textContent=t('importSavedReload');return;
+    }
     const weeks=selected.flatMap(course=>course.week_starts).sort();
     const current=mondayOf(vietnamNow());
     scheduleWeek=weeks.find(week=>week>=current)??weeks.at(-1);
@@ -695,7 +706,10 @@ function paint(){
   if(activeRewardBadge)paintBadgeReward();
   if($('courseEditor').open)courseLabels();
 }
-async function refresh(){rows=await api('reminders');loaded=true;list();}
+async function refresh(){
+  rows=await api('reminders');loaded=true;list();
+  $('add').disabled=!coursesLoaded;
+}
 function fields(){
   const course=$('kind').value==='course',batch=course&&(editing===null||editing==='timetable');
   $('week').hidden=$('kind').value!=='weekly';$('subject').hidden=!course||batch;$('course').required=!$('subject').hidden;
@@ -764,7 +778,8 @@ function taskList(){
   $('taskPagination').hidden=pageCount<=1;
   $('taskPageInfo').textContent=t('pageOf').replace('{page}',taskPage).replace('{total}',pageCount);
   $('taskPrev').disabled=taskPage===1;$('taskNext').disabled=taskPage===pageCount;
-  if(!filtered.length)hint($('tasks'),tasks.length?'noFilteredTasks':'noTasks');
+  if(!tasksLoaded)loadHint($('tasks'));
+  else if(!filtered.length)hint($('tasks'),tasks.length?'noFilteredTasks':'noTasks');
   let previousDate;
   for(const task of filtered.slice((taskPage-1)*taskPageSize,taskPage*taskPageSize)){
     const due=taskDueDate(task);
@@ -806,7 +821,7 @@ function taskList(){
   }
   renderHome();
 }
-async function refreshTasks(){tasks=await api('tasks');taskList();}
+async function refreshTasks(){tasks=await api('tasks');tasksLoaded=true;taskList();}
 let selectedDay='';
 function renderCalendar(){
   const grid=$('activityGrid'),detail=$('activityDetail');
@@ -973,7 +988,7 @@ function renderProgress(){
 }
 async function refreshExp(){
   progressLoading=true;$('retryBadges').disabled=true;
-  try{progress=await api('levels');}catch{progress=null;$('status').textContent=t('failed');}
+  try{progress=await api('levels');}catch{progress=null;}
   finally{progressLoading=false;$('retryBadges').disabled=false;}
   if(progress?.new_badges?.length)enqueueBadges(progress.new_badges);
   renderProgress();
@@ -1018,7 +1033,7 @@ function showView(){
     if(a.hash==='#'+current.id)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');
   });
   if(current.id==='growth'){
-    refreshExp();
+    if(!starting)refreshExp();
   }
   if(current.id==='reminders')selectReminderTab(location.hash==='#schedule'?'schedule':'reminder');
   window.scrollTo(0,0);
@@ -1040,6 +1055,8 @@ function openTask(task){
   $('taskTitle').value=task?.title??'';
   setDeadline('taskDeadline',task?.deadline?new Date(Date.parse(task.deadline)+420*60000).toISOString().slice(0,16):'');
   $('taskCourse').replaceChildren(new Option(t('none'),''),...courses.map(c=>new Option(subject(c.name,lang),c.id)));
+  $('taskCourse').disabled=!coursesLoaded;
+  if(!coursesLoaded&&task?.course_id)$('taskCourse').add(new Option(t('failed'),task.course_id));
   $('taskCourse').value=task?.course_id??'';$('taskNote').value=task?.note??'';
   $('taskError').textContent='';$('taskEditor').showModal();$('taskTitle').focus();
 }
@@ -1072,7 +1089,13 @@ $('form').onsubmit=async e=>{
   try{
     if(batch)await api(editingGroup?'timetable-reminders/'+editingGroup:'timetable-reminders',editingGroup?'PUT':'POST',{course_ids:selected,minutes_before:Number($('lead').value)});
     else await api(editing?'reminders/'+editing:'reminders',editing?'PUT':'POST',{kind:$('kind').value,time:$('time').value,course_id:Number($('course').value),days});
-    $('editor').close();await refresh();
+    $('editor').close();
+    try{await refresh();}
+    catch(error){
+      console.error('Reminder refresh failed',error);
+      loaded=false;$('add').disabled=true;list();
+      $('status').textContent=t('reminderSavedReload');
+    }
   }catch(error){($('editor').open?$('error'):$('status')).textContent=t(error.code==='duplicateReminder'?'duplicateReminder':'failed');}finally{reminderBusy=false;controls.forEach(control=>control.disabled=false);}
 };
 function guide(title,keys){
@@ -1152,16 +1175,30 @@ async function poll(){
   if(timingSnapshot!==tasks.map(task=>taskTiming(task)).join('|'))taskList();
   next();setTimeout(poll,5000);
 }
+$('add').disabled=true;
+const taskButtons=document.querySelectorAll('.new-task-button');
+taskButtons.forEach(button=>button.disabled=true);
 paint();
 showView();
-try{account=await api('auth/session');showAccount();}catch{$('status').textContent=t('failed');}
+// Establish the guest cookie before parallel requests can create separate guests.
+try{
+  account=await api('auth/session');showAccount();
+  const [schedule,reminders,missions]=await Promise.allSettled([api('courses'),api('reminders'),api('tasks')]);
+  if(schedule.status==='fulfilled'){courses=schedule.value;coursesLoaded=true;}
+  if(reminders.status==='fulfilled'){rows=reminders.value;loaded=true;}
+  if(missions.status==='fulfilled'){tasks=missions.value;tasksLoaded=true;}
+}catch{$('status').textContent=t('failed');}
+starting=false;
+setCourseBusy(false);
+$('add').disabled=!loaded||!coursesLoaded;
+taskButtons.forEach(button=>button.disabled=!tasksLoaded);
+timetable();taskList();list();
 if(new URL(location.href).searchParams.get('auth')==='error'){$('status').textContent=t('googleError');history.replaceState(null,'',location.pathname+location.hash);}
-try{courses=await api('courses');coursesLoaded=true;timetable();setCourseBusy(false);await refresh();await refreshTasks();await refreshExp();}catch{$('status').textContent=t('failed');}
-poll();
-if(pushRegistration){
+if(account){refreshExp();poll();}
+if(account&&pushRegistration){
   try{const registration=await pushRegistration;
     device=await registration?.pushManager?.getSubscription();
     if(device){paintPushSetting();await syncDevice(device);}
   }catch{$('status').textContent=t('pushFailed');}
 }
-$('notify').disabled=false;
+$('notify').disabled=!account;

@@ -1,5 +1,13 @@
 export const dayMs=86400000;
 
+export function isEveReminder(row,course){
+  return row.minutes_before!=null && row.time>course.starts;
+}
+
+export function reminderDay(row,course){
+  return (course.weekday+(isEveReminder(row,course)?6:0))%7;
+}
+
 // Dates passed here use Vietnam calendar fields expressed in UTC.
 export function mondayOf(date){
   const daysSinceMonday=(date.getUTCDay()+6)%7;
