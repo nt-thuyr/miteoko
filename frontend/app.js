@@ -5,6 +5,7 @@ import {playFireworks} from './celebration.js';
 import {courseMeetsInWeek,courseMeetsOnDate,coursesOverlap,dateAfter,dayMs,mondayOf,isEveReminder,reminderDay} from './course-calendar.js';
 import {parseTimetable} from './timetable-import.js';
 const $=id=>document.getElementById(id);
+const demoMode=location.pathname==='/dev'||location.pathname==='/dev/';
 let use12Hours=localStorage.getItem('miteoko-hour-format')==='12';
 let tasks=[],taskEditing=null,progress=null;
 let progressLoading=true;
@@ -13,7 +14,7 @@ let courses=[],rows=[],items=[],editing=null,promptInstall,device,reminderPollOk
 let account=null,starting=true,tasksLoaded=false;
 function showAccount(){
   const authenticated=Boolean(account?.authenticated);
-  $('googleLogin').hidden=authenticated;
+  $('googleLogin').hidden=demoMode||authenticated;
   $('googleLogin').setAttribute('aria-disabled',String(!account?.google_available));
   $('googleLogin').title=account?.google_available?'':t('googleUnavailable');
   $('googleLogout').hidden=!authenticated;
@@ -27,11 +28,15 @@ $('googleLogin').onclick=event=>{if(!account?.google_available){event.preventDef
 document.addEventListener('click',event=>{if(!$('accountMenu').contains(event.target))$('accountMenu').open=false;});
 document.addEventListener('keydown',event=>{if(event.key==='Escape'&&$('accountMenu').open)closeAccountMenu();});
 $('googleLogout').onclick=async()=>{try{await api('auth/logout','POST');location.replace('/');}catch{$('status').textContent=t('failed');}};
-const pushRegistration='serviceWorker' in navigator
+const pushRegistration=!demoMode&&'serviceWorker' in navigator
   ? navigator.serviceWorker.register('/sw.js',{type:'module'}).then(()=>navigator.serviceWorker.ready).catch(()=>null)
   : null;
 let installed=matchMedia('(display-mode: standalone)').matches || navigator.standalone;
 const api=async(path,method='GET',body)=>{
+  if(demoMode){
+    if(method!=='GET'||path!=='levels')throw new Error(t('sampleGarden'));
+    path='dev/levels';
+  }
   const controller=new AbortController();
   const timeout=setTimeout(()=>controller.abort(),15000);
   try{
@@ -971,6 +976,97 @@ function openBadgeDetail(badge){
 $('closeBadgeDialog').onclick=()=>$('badgeDialog').close();
 $('badgeDialog').addEventListener('close',()=>{activeBadgeCode=null;});
 $('retryBadges').onclick=()=>refreshExp();
+if(demoMode){
+  $('growth').querySelector('.eyebrow').dataset.t='sampleGarden';
+  for(const link of document.querySelectorAll('.app-header .brand,.views a')){
+    if(link.hash!=='#growth')link.href='/app.html'+link.hash;
+  }
+  $('notify').hidden=true;
+}
+let treePage=0,selectedWeek='';
+$('olderWeeks').onclick=()=>{treePage++;renderWeeklyHistory();};
+$('newerWeeks').onclick=()=>{treePage--;renderWeeklyHistory();};
+
+function drawTree(weeks,index){
+  const branches=$('treeBranches'),canopy=$('treeCanopy');
+  branches.replaceChildren();
+  canopy.replaceChildren();
+  function svg(tag,attributes){
+    const node=document.createElementNS('http://www.w3.org/2000/svg',tag);
+    for(const [key,value] of Object.entries(attributes))node.setAttribute(key,value);
+    (tag==='path'?branches:canopy).append(node);
+  }
+  const crownY=260-index*39;
+  $('treeStem').setAttribute('d',`M285 ${crownY} Q281 348 241 377 Q267 386 284 376 Q300 389 316 376 Q340 386 359 377 Q317 348 315 ${crownY}Z`);
+  $('treeHeartwood').setAttribute('d',`M293 ${crownY} Q289 352 263 373 Q292 361 304 376 Q310 368 332 374 Q310 352 306 ${crownY}Z`);
+  for(let i=0;i<=index;i++){
+    const y=280-i*42,side=i%2?1:-1,x=300+side*106;
+    const path=`M300 ${Math.min(299,y+54)} Q${300+side*69} ${y+56} ${x} ${y}`;
+    svg('path',{d:path,fill:'none',stroke:'#b56342','stroke-width':17,'stroke-linecap':'round'});
+    svg('path',{d:path,fill:'none',stroke:'#f6ac63','stroke-width':9,'stroke-linecap':'round'});
+    const scale=weeks[i].points?0.88:0.58;
+    svg('use',{href:'#treeLeaves',transform:'translate('+x+' '+y+') scale('+scale+')'});
+    if(weeks[i].points>weeks[i].total_exp%100)svg('use',{href:'#treeFlower',x,y:y-19});
+    if(i===index)svg('use',{href:'#treeSpark',x:x+side*35,y:y-12});
+  }
+  svg('use',{href:'#treeLeaves',transform:'translate(300 '+crownY+') scale(1.16 1)'});
+  const week=weeks[index];
+  for(let i=0;i<Math.min(week.level,5);i++){
+    const [x,y]=[[300,-45],[257,-14],[339,-20],[302,3],[326,-45]][i];
+    svg('use',{href:'#treeFlower',x,y:crownY+y});
+  }
+}
+
+function renderWeeklyHistory(){
+  const history=progress?.weekly_levels??[];
+  $('weeklyHistory').hidden=!history.length;
+  if(!history.length)return;
+  const size=6;
+  treePage=Math.max(0,Math.min(treePage,Math.ceil(history.length/size)-1));
+  const end=history.length-treePage*size;
+  const weeks=history.slice(Math.max(0,end-size),end);
+  $('treeNav').hidden=history.length<=size;
+  $('olderWeeks').disabled=end<=size;
+  $('newerWeeks').disabled=!treePage;
+  $('firstWeek').hidden=history.length!==1;
+  const dates=new Intl.DateTimeFormat(lang,{day:'numeric',month:'numeric',year:'numeric',timeZone:'UTC'});
+  const short=new Intl.DateTimeFormat(lang,{day:'numeric',month:'numeric',timeZone:'UTC'});
+  const list=$('weekList');
+  list.replaceChildren();
+  function show(index){
+    const week=weeks[index];
+    selectedWeek=week.week_start;
+    for(const [i,button] of Array.from(list.children).entries()){
+      button.setAttribute('aria-pressed',String(i===index));
+      button.classList.toggle('grown',i<=index);
+    }
+    drawTree(weeks,index);
+    $('treeDate').textContent=dates.formatRange(new Date(selectedWeek),new Date(dateAfter(selectedWeek,6)));
+    $('treeLevel').textContent=t('level')+' '+week.level;
+    const message=week.points>week.total_exp%100?'grewLevel':week.points?'grewPoints':'restWeek';
+    $('gardenMessage').textContent=t(message).replace('{points}',week.points).replace('{level}',week.level)
+      .replace('{n}',100-week.total_exp%100);
+    const stats=$('treeStats');
+    stats.replaceChildren();
+    for(const [key,value] of [['weeklyExp','+'+week.points],['totalExp',week.total_exp],['dailyTasks',week.tasks],['dailyChecks',week.checks]]){
+      stats.append(element('dt',t(key)),element('dd',value));
+    }
+  }
+  weeks.forEach((week,i)=>{
+    const start=week.week_start;
+    const label=start===progress.current_week?t('currentWeekLabel'):start===dateAfter(progress.current_week,-7)?
+      t('previousWeekLabel'):short.format(new Date(start));
+    const button=element('button',label);
+    button.type='button';
+    button.style.top=(280-i*42)/420*100+'%';
+    button.setAttribute('aria-label',label+' · '+dates.format(new Date(start)));
+    button.onpointerenter=event=>{if(event.pointerType==='mouse')show(i);};
+    button.onfocus=button.onclick=()=>show(i);
+    list.append(button);
+  });
+  const selected=weeks.findIndex(week=>week.week_start===selectedWeek);
+  show(selected<0?weeks.length-1:selected);
+}
 function renderProgress(){
   renderBadges();
   $('expTotal').value=progress?.total_exp??'…';
@@ -984,6 +1080,7 @@ function renderProgress(){
   const weeks=progress?.weekly_levels??[];
   const current=weeks.find(week=>week.week_start===progress?.current_week);
   renderCalendar();
+  renderWeeklyHistory();
   $('weekSummary').textContent=current?t('weekActive').replace('{n}',current.days.filter(Boolean).length):'';
 }
 async function refreshExp(){
@@ -1026,7 +1123,7 @@ document.querySelectorAll('.clock-input').forEach(input=>{
 $('taskDeadline').addEventListener('input',()=>{$('taskDeadlineTime').disabled=!$('taskDeadline').value;});
 function showView(){
   const views=[...document.querySelectorAll('.view')];
-  const current=views.find(view=>'#'+view.id===location.hash)??(location.hash==='#schedule'?$('reminders'):views[0]);
+  const current=demoMode?$('growth'):views.find(view=>'#'+view.id===location.hash)??(location.hash==='#schedule'?$('reminders'):views[0]);
   views.forEach(view=>view.hidden=view!==current);
   $('homeAdd').hidden=current.id!=='home';
   document.querySelectorAll('.views a').forEach(a=>{
@@ -1181,7 +1278,7 @@ taskButtons.forEach(button=>button.disabled=true);
 paint();
 showView();
 // Establish the guest cookie before parallel requests can create separate guests.
-try{
+if(!demoMode)try{
   account=await api('auth/session');showAccount();
   const [schedule,reminders,missions]=await Promise.allSettled([api('courses'),api('reminders'),api('tasks')]);
   if(schedule.status==='fulfilled'){courses=schedule.value;coursesLoaded=true;}
@@ -1194,7 +1291,8 @@ $('add').disabled=!loaded||!coursesLoaded;
 taskButtons.forEach(button=>button.disabled=!tasksLoaded);
 timetable();taskList();list();
 if(new URL(location.href).searchParams.get('auth')==='error'){$('status').textContent=t('googleError');history.replaceState(null,'',location.pathname+location.hash);}
-if(account){refreshExp();poll();}
+if(demoMode||account)refreshExp();
+if(account)poll();
 if(account&&pushRegistration){
   try{const registration=await pushRegistration;
     device=await registration?.pushManager?.getSubscription();

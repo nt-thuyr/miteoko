@@ -3,6 +3,7 @@
   "outputDirectory": "frontend",
   "regions": ["hnd1"],
   "rewrites": [
+    { "source": "/dev", "destination": "/app.html" },
     { "source": "/api/:path*", "destination": "/api/miteoko?__miteoko_route=:path" }
   ],
   "functions": {

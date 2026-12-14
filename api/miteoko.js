@@ -1,4 +1,5 @@
 import { timingSafeEqual } from 'node:crypto';
+import {serveDemo} from '../backend/demo-growth.js';
 import { getRemoteStore } from '../backend/remote-store.js';
 import { createRequestHandler } from '../backend/server.js';
 import { runReminderJob } from '../backend/reminder-job.js';
@@ -12,7 +13,9 @@ export default async function api(req, res) {
     url.searchParams.delete('__miteoko_route');
     req.url = `/api/${route}${url.search}`;
   }
-  if (new URL(req.url, 'http://localhost').pathname === '/api/reminder-tick') return reminderTick(req, res);
+  const pathname=new URL(req.url, 'http://localhost').pathname;
+  if(pathname==='/api/dev/levels')return serveDemo(req,res);
+  if(pathname==='/api/reminder-tick')return reminderTick(req,res);
 
   try {
     handler ??= createRequestHandler(await getRemoteStore(), {auth:true});

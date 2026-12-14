@@ -1,4 +1,5 @@
 import {database} from './database.js';
+import {serveDemo} from './demo-growth.js';
 import { createServer } from 'node:http';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -43,6 +44,7 @@ export function makeServer(db, options = {}) {
 export function createRequestHandler(db, { auth = false } = {}) {
   db=database(db);
   const assets = new Map(Object.entries({
+    '/dev':['app.html','text/html'], '/dev/':['app.html','text/html'],
     '/':['index.html','text/html'], '/app.html':['app.html','text/html'],
     '/app.js':['app.js','text/javascript'], '/landing.js':['landing.js','text/javascript'],
     '/style.css':['style.css','text/css'], '/landing.css':['landing.css','text/css']
@@ -76,6 +78,7 @@ export function createRequestHandler(db, { auth = false } = {}) {
         res.writeHead(200,{'Content-Type':type+'; charset=utf-8'});
         return res.end(readFileSync(new URL('../frontend/'+file,import.meta.url)));
       }
+      if(url.pathname==='/api/dev/levels')return await serveDemo(req,res);
       const identity = auth ? await resolveIdentity(db, req, res) : {userId:1,guestId:1,authenticated:false};
       if (url.pathname === '/api/auth/session' && req.method === 'GET') return send(200,await authStatus(db,identity));
       if (auth && url.pathname === '/api/auth/google' && req.method === 'GET') {

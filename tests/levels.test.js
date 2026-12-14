@@ -13,7 +13,13 @@ test('EXP cập nhật cấp độ ngay và lưu tuần theo thứ Hai UTC+7',as
     await recordWeek(db,new Date('2026-12-14T00:00Z'));
     assert.equal(db.prepare("SELECT level FROM weekly_levels WHERE week_start='2026-11-30'").get().level,1);
     assert.equal(db.prepare("SELECT level FROM weekly_levels WHERE week_start='2026-12-14'").get().level,2);
-    assert.equal((await growth(db)).level,2);
+    const result=await growth(db,new Date('2026-12-14T00:00Z'));
+    assert.equal(result.level,2);
+    assert.deepEqual(result.weekly_levels.map(w=>[w.week_start,w.points,w.total_exp,w.level]),[
+      ['2026-11-30',0,0,1],
+      ['2026-12-07',100,100,2],
+      ['2026-12-14',0,100,2]
+    ]);
   }finally{db.close();}
 });
 
