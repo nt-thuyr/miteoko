@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {openStore} from '../backend/store.js';
 import {makeServer} from '../backend/server.js';
 import {request} from './helpers/request.js';
-import {branchesAt,forestWeeks,treeArt,weeksPerTree} from '../frontend/forest.js';
+import {branchLayout,branchesAt,forestWeeks,treeArt,weeksPerTree} from '../frontend/forest.js';
 
 test('Mỗi tuần đạt 30 EXP mọc đúng một cành, không cộng dồn tuần thiếu',()=>{
   const weeks=[25,30,0,150].map(points=>({points}));
@@ -21,6 +21,27 @@ test('Tán lá giữ đúng vị trí tuần đạt mốc và bốn loại cây 
   assert.equal((treeArt(Array(4).fill({points:30}),0).match(/class="crown"/g)??[]).length,4);
   assert.equal(new Set([0,1,2,3].map(index=>treeArt(weeks,index))).size,4);
   assert.equal(treeArt(weeks,4),art);
+});
+
+test('Cây giữ đúng tuần mọc lá kể cả khi bỏ qua các tuần đầu',()=>{
+  for(let kind=0;kind<4;kind++){
+    for(let mask=0;mask<16;mask++){
+      const weeks=Array.from({length:weeksPerTree},(_,i)=>({points:mask & (1<<i)?30:0}));
+      const art=treeArt(weeks,kind);
+      const slots=weeks.flatMap(({points},i)=>points?[i]:[]);
+      assert.deepEqual([...art.matchAll(/data-week="(\d)"/g)].map(m=>Number(m[1])),slots);
+      assert.ok(art.includes(`data-expression="${slots.length}"`));
+      if(slots.length===2){
+        const layout=branchLayout(weeks);
+        const [left,right]=slots.map(i=>layout[i]);
+        assert.equal(left.slot,0);
+        assert.equal(right.slot,1);
+        assert.equal(left.y-right.y,66);
+        assert.equal(new Set(layout.map(point=>point.slot)).size,4);
+      }
+      assert.doesNotMatch(art,/NaN|undefined/);
+    }
+  }
 });
 
 test('Demo chỉ đọc, không tạo phiên hoặc ghi dữ liệu vào ứng dụng',async t=>{

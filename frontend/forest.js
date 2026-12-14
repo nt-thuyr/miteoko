@@ -21,8 +21,34 @@ export function branchesAt(weeks,index=weeks.length-1){
   return weeks.slice(0,index+1).filter(week=>week.points>=branchExp);
 }
 
-// The same four branch tips anchor both the weekly badges and the forest crowns.
-export const tips=[[210,245],[390,203],[242,134],[335,86]];
+// Fill the low fork first on each side, even when the earlier week was missed.
+const tips=[[234,251],[366,244],[252,169],[345,155]];
+const pairedTips=[[252,256],[348,190],[252,169],[345,106]];
+function branchSlots(weeks,pair){
+  // Any pair shares the low fork, including weeks 1+3 and 2+4.
+  if(pair){
+    let low=0,high=2;
+    return weeks.map(({points})=>points>=branchExp?low++:high++);
+  }
+
+  const slots=[0,1,2,3];
+  for(const side of [0,1]){
+    if(weeks[side]?.points<branchExp && weeks[side+2]?.points>=branchExp){
+      slots[side]=side+2;
+      slots[side+2]=side;
+    }
+  }
+  return slots;
+}
+
+export function branchLayout(weeks){
+  const pair=branchesAt(weeks).length===2;
+  return branchSlots(weeks,pair).map(slot=>{
+    const [x,y]=(pair?pairedTips:tips)[slot];
+    return {slot,x,y};
+  });
+}
+
 const species=[
   // Outline, deep shade, midtone, sunlit leaves, highlights
   ['#476332','#54803a','#82b440','#b6d94a','#edf380'],
@@ -31,12 +57,12 @@ const species=[
   ['#255941','#357855','#57a365','#88cb70','#d0eb89']
 ];
 
-const boughs=[[19,-11,1.15,-12],[-20,0,1.14,12],[3,4,1.24,-18],[-8,3,1.13,9]];
+const boughs=[[1.15,-12],[1.14,12],[1.13,-14],[1.08,9]];
 
 // Horizontal spread, height and lean for each of the four growing tips.
 const habits=[
   [[0,0,1,1,0],[0,0,1,1,0],[0,0,1,1,0],[0,0,1,1,0]],
-  [[-5,-9,.94,.97,-13],[-3,15,1.08,1.13,5],[15,-19,.92,1.17,18],[13,15,.86,.95,21]],
+  [[-5,-5,.94,.97,-13],[-3,4,1.08,1.03,5],[9,-6,.92,1.04,12],[5,7,.93,.95,15]],
 ];
 
 const cloud='M-65 4Q-78-13-59-24Q-61-41-42-42Q-35-56-19-51Q-9-67 10-56Q31-63 38-43Q58-45 59-24Q78-17 65 2Q77 21 55 27Q52 46 29 39Q14 57-2 43Q-22 56-33 39Q-55 44-57 25Q-74 21-65 4Z';
@@ -70,70 +96,91 @@ function canopy(kind,i){
     ${clusters}${accents}`;
 }
 
+function sproutLeaves(){
+  const [edge,dark,mid,sun,glint]=species[0];
+  const leaf=`<path fill="${dark}" stroke="${edge}" stroke-width="5" d="M0 0Q-12-31 7-54Q13-72 36-73Q54-88 77-75Q100-70 95-48Q96-32 77-24Q73-6 48-7Q28 10 0 0Z"/>
+    <path fill="${mid}" d="M1-10Q-5-38 13-54Q21-70 40-68Q58-84 79-70Q98-60 85-42Q73-24 56-26Q33-3 1-10"/>
+    <path fill="${sun}" d="M7-24Q7-48 26-53Q32-68 49-65Q66-80 83-61Q88-48 74-43Q63-35 49-41Q35-24 24-33Z"/>
+    <path fill="${glint}" d="M38-49Q40-62 54-58Q54-46 38-49M59-57Q64-67 74-60Q69-50 59-57"/>
+    <path fill="${dark}" d="M-2-2Q12-31 56-45Q25-27 8 0Z"/>`;
+  return `<g stroke-linejoin="round">
+    <g transform="translate(302 265) scale(-1.09 1.09) rotate(-12)">${leaf}</g>
+    <g transform="translate(297 263) scale(1.19) rotate(-7)">${leaf}</g>
+  </g>`;
+}
+
+function treeFace(count){
+  const eyes='<ellipse cx="-12" cy="-3" rx="4" ry="5.5"/><ellipse cx="12" cy="-3" rx="4" ry="5.5"/>';
+  const expressions=[
+    `<path d="M-19-6q7 7 13-2M6-8q6 9 13 2" fill="none" stroke="#422a25" stroke-width="4"/>
+     <path fill="#8dddff" d="M-14-2q-9 16 0 16t0-16M14-2q-9 16 0 16t0-16"/>
+     <path fill="#fff" d="M-16 6h2v4h-2zM12 6h2v4h-2z"/>
+     <path d="M-7 12Q0-5 7 12Q0 9-7 12"/> `,
+    `${eyes}<path d="M-18-10l9-4M9-14l9 4M-6 10q6-8 12 0" fill="none" stroke="#422a25" stroke-width="3"/>`,
+    `${eyes}<path d="M-5 7h10" stroke="#422a25" stroke-width="3"/>`,
+    `${eyes}<path d="M-7 4q7 11 14 0" fill="none" stroke="#422a25" stroke-width="3.5"/>`,
+    `<path d="M-19-2q6-12 12 0M7-2q6-12 12 0" fill="none" stroke="#422a25" stroke-width="4"/>
+     <path d="M-10 3Q0 6 10 3C9 21-9 21-10 3"/>
+     <path fill="#ff938d" d="M-6 12Q0 7 6 12Q0 18-6 12"/>`
+  ];
+  return `<g transform="translate(299 322) rotate(-5)" fill="#422a25" data-expression="${count}">
+    <path d="M-22 4h5M17 4h5" stroke="#f3a080" stroke-width="5"/>
+    ${expressions[count]}
+  </g>`;
+}
+
 export function treeArt(weeks,index){
   const kind=index%species.length;
+  const layout=branchLayout(weeks);
+  const count=branchesAt(weeks).length;
+
   const crowns=weeks.map(({points},i)=>{
     if(points<branchExp)return '';
-    const [x,y]=tips[i], [dx,dy,size,angle]=boughs[i];
-    const [sx,sy,width,height,tilt]=habits[Math.floor(kind/2)][i];
-    return `<g transform="translate(${x+dx+sx} ${y+dy+sy}) rotate(${angle+tilt}) scale(${size*width} ${size*height})">
+    const {slot,x,y}=layout[i];
+    const [size,angle]=boughs[slot];
+    const [sx,sy,width,height,tilt]=habits[Math.floor(kind/2)][slot];
+    let center=x;
+    if(count===1 || (count===3 && slot>=2))center=300;
+    const level=count===2?y:y+sy;
+    const spread=count===1?1.24:1;
+    return `<g transform="translate(${center+sx} ${level}) rotate(${angle+tilt}) scale(${size*width*spread} ${size*height})">
       <g class="crown" data-week="${i}">${canopy(kind,i)}</g>
     </g>`;
   }).join('');
-  return `<g>
+  let trunk=count>=2
+    ? 'C270 295 235 297 218 273L218 243Q277 288 301 252L364 202Q381 242 345 267Q318 282 323 310'
+    : 'C275 290 275 278 281 250L318 250Q320 279 323 310';
+  if(count===2){
+    // Tuck the fork inside the two crowns, tapering toward the higher one.
+    trunk='C270 295 248 288 233 269Q277 268 301 245L334 200Q338 225 327 249C316 273 319 294 323 310';
+  }
+  // Keep the roots anchored as the young trunk grows.
+  const scale=count?1:.73;
+  return `<g transform="translate(300 375) scale(${scale}) translate(-300 -375)">
     <ellipse cx="302" cy="373" rx="113" ry="27" fill="#3b582c" opacity=".18"/>
     <ellipse cx="303" cy="375" rx="70" ry="14" fill="#394621" opacity=".22"/>
     <g stroke-linecap="round" stroke-linejoin="round">
       <path fill="#966044" stroke="#573b30" stroke-width="4.5" d="
         M272 375 C259 382 237 373 249 363
         C266 350 275 338 272 314
-        C270 295 235 297 218 273
-        Q213 267 197 263 C188 260 191 250 200 252
-        L212 255 Q199 238 208 236
-        C220 232 222 267 258 273
-        Q276 277 277 264
-        C280 230 297 212 268 181
-        Q252 162 233 157 C218 153 219 140 232 143
-        L246 147 Q230 123 240 122
-        C251 119 252 153 284 170
-        Q299 178 301 156 Q302 142 296 122
-        C294 111 305 109 310 124
-        Q316 113 327 85 C331 73 346 79 340 92
-        C310 149 323 163 316 203
-        Q307 252 346 233
-        Q369 221 382 200 C390 188 401 196 395 206
-        L384 222 Q395 221 405 216
-        C416 212 421 223 409 229
-        C384 238 368 257 345 264
-        Q320 271 323 310
+        ${trunk}
         C325 336 333 349 354 362
         C369 376 343 382 322 375
         Q316 374 311 382 C301 397 281 390 278 379 Q277 373 272 375Z"/>
       <path fill="#734731" d="
-        M338 88Q310 142 315 169Q314 206 300 225Q309 197 304 171Q309 132 338 88
-        M412 222C378 232 362 256 326 255Q303 255 308 300
-        Q311 324 308 348Q321 371 351 371
-        Q359 370 348 362C323 348 319 320 321 291Q322 267 344 262Q363 257 386 237Z
-        M198 257Q220 264 226 273Q244 292 267 295Q278 298 280 316Q280 291 263 287Q241 284 226 268Z
+        M319 293Q310 295 308 300Q311 324 308 348Q321 371 351 371
+        Q359 370 348 362C323 348 319 320 321 300Z
         M277 365Q274 345 282 321Q266 357 253 362Q242 373 262 374Z
         M311 342Q314 371 294 387Q303 391 314 376Q318 371 331 375Z"/>
       <path fill="#b77b50" d="
-        M242 129Q254 157 277 171Q307 190 298 218C285 252 299 266 290 293
-        Q282 276 285 251Q299 203 272 181Q249 161 242 129
-        M211 242Q232 278 267 278Q246 288 225 266Z
-        M281 373C279 353 296 340 293 308C306 336 286 359 294 383Q284 384 281 373
-        M319 245Q354 242 388 203Q368 238 337 245Z"/>
-      <path fill="none" stroke="#754632" stroke-width="3" d="M271 375Q281 369 282 353M319 374Q308 369 307 356M331 354L339 363M296 278Q299 291 295 301M312 194Q312 177 309 170"/>
-      <path fill="none" stroke="#df9f69" stroke-width="3" d="M289 244Q293 232 293 225M287 366Q287 360 291 353M260 367L267 360"/>
-      <g transform="translate(299 322) rotate(-5)" fill="#422a25">
-        <ellipse cx="-12" cy="-3" rx="3.7" ry="5"/><ellipse cx="12" cy="-3" rx="3.7" ry="5"/>
-        <path d="M-5 5Q0 12 5 5" stroke="#422a25" stroke-width="3" fill="none"/>
-        <path d="M-22 4h5M17 4h5" stroke="#e09972" stroke-width="4"/>
-      </g>
+        M281 373C279 353 296 340 293 308C306 336 286 359 294 383Q284 384 281 373"/>
+      <path fill="none" stroke="#754632" stroke-width="3" d="M271 375Q281 369 282 353M319 374Q308 369 307 356M331 354L339 363M296 286Q299 291 295 301"/>
+      <path fill="none" stroke="#df9f69" stroke-width="3" d="M287 366Q287 360 291 353M260 367L267 360"/>
+      ${treeFace(count)}
     </g>
     <path fill="#659637" d="M232 375q-4-12-14-17q11-1 17 8q-3-14 5-20l3 19q6-9 15-8l-11 17ZM344 378q-4-12-11-15q11 0 16 6q1-12 10-15l-3 15q11-9 18-6l-13 14Z"/>
     <path fill="#bfdd52" d="M238 375l-10-10 12 6 9-9-4 13M349 378l-8-10 11 6 12-7-8 11Z"/>
-    ${crowns}</g>`;
+    ${crowns || sproutLeaves()}</g>`;
 }
 
 export function playNature(onError){
