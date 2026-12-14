@@ -1,5 +1,5 @@
 import {openStore} from './store.js';
-import {growth} from './levels.js';
+import {growth,recordWeek} from './levels.js';
 import {dateAfter} from '../frontend/course-calendar.js';
 
 async function buildSample(now){
@@ -8,8 +8,13 @@ async function buildSample(now){
     const {current_week,today}=await growth(db,now);
     const insert=db.prepare("INSERT INTO tasks(user_id,title,deadline) VALUES(1,'Demo',?)");
     const complete=db.prepare('UPDATE tasks SET completed_at=?,archived_at=? WHERE id=?');
-    for(const [index,count] of [4,7,3,8,6,4].entries()){
-      const monday=dateAfter(current_week,7*(index-5));
+    const counts=[
+      [0,2,4,6], [3,5,3,4], [0,0,0,0], [4,1,7,3],
+      [8,6,4,5], [2,2,0,4], [6,3,7,5], [0,4,6,2], [4,3,2]
+    ].flat();
+    for(const [index,count] of counts.entries()){
+      const monday=dateAfter(current_week,7*(index+1-counts.length));
+      if(!count)await recordWeek(db,new Date(monday));
       for(let i=0;i<count;i++){
         const day=dateAfter(monday,(i*3)%7);
         const when=day>=today?now.toISOString():day+'T08:00:00Z';

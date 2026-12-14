@@ -4,6 +4,7 @@ import {bindTheme} from './theme.js';
 import {playFireworks} from './celebration.js';
 import {courseMeetsInWeek,courseMeetsOnDate,coursesOverlap,dateAfter,dayMs,mondayOf,isEveReminder,reminderDay} from './course-calendar.js';
 import {parseTimetable} from './timetable-import.js';
+import {branchExp,branchesAt,forestWeeks,weeksPerTree} from './forest.js';
 const $=id=>document.getElementById(id);
 const demoMode=location.pathname==='/dev'||location.pathname==='/dev/';
 let use12Hours=localStorage.getItem('miteoko-hour-format')==='12';
@@ -983,51 +984,90 @@ if(demoMode){
   }
   $('notify').hidden=true;
 }
-let treePage=0,selectedWeek='';
-$('olderWeeks').onclick=()=>{treePage++;renderWeeklyHistory();};
-$('newerWeeks').onclick=()=>{treePage--;renderWeeklyHistory();};
+const branchY=i=>280-i*60;
+const branchLabel=count=>t('branchCount').replace('{n}',count).replace('{max}',weeksPerTree);
+let treeIndex=null,selectedWeek='';
+const treeScene=document.querySelector('.tree-scene svg');
+function chooseTree(index){
+  treeIndex=index;
+  selectedWeek='';
+  $('forestDialog').close();
+  renderWeeklyHistory();
+}
+$('currentTree').onclick=()=>chooseTree(null);
+$('closeForest').onclick=()=>$('forestDialog').close();
+$('openForest').onclick=()=>{
+  const history=forestWeeks(progress.weekly_levels);
+  const list=$('forestList');
+  list.replaceChildren();
+  const dates=new Intl.DateTimeFormat(lang,{day:'numeric',month:'numeric',year:'numeric',timeZone:'UTC'});
+  const latest=Math.floor((history.length-1)/weeksPerTree);
+  for(let i=latest;i>=0;i--){
+    const weeks=history.slice(i*weeksPerTree,(i+1)*weeksPerTree);
+    const button=element('button');
+    button.type='button';
+    button.setAttribute('aria-pressed',String(i===(treeIndex??latest)));
+    const preview=treeScene.cloneNode(true);
+    preview.querySelector('defs').remove();
+    drawTree(weeks,weeks.length-1,preview);
+    for(const node of preview.querySelectorAll('[id]'))node.removeAttribute('id');
+    const period=dates.formatRange(new Date(weeks[0].week_start),new Date(dateAfter(weeks.at(-1).week_start,6)));
+    const points=weeks.reduce((sum,week)=>sum+week.points,0);
+    const count=branchesAt(weeks).length;
+    button.dataset.full=String(count===weeksPerTree);
+    const stats=element('span');
+    stats.append(element('b',branchLabel(count)),element('b','+'+points+' EXP'));
+    button.append(preview,element('strong',t('treeName').replace('{n}',i+1)+(i===latest?' ('+t('growing')+')':'')),
+      element('small',period),stats);
+    button.onclick=()=>chooseTree(i===latest?null:i);
+    list.append(button);
+  }
+  $('forestDialog').showModal();
+  list.querySelector('[aria-pressed="true"]').focus();
+};
 
-function drawTree(weeks,index){
-  const branches=$('treeBranches'),canopy=$('treeCanopy');
+function drawTree(weeks,index,scene=treeScene){
+  const branches=scene.querySelector('#treeBranches'),canopy=scene.querySelector('#treeCanopy');
   branches.replaceChildren();
   canopy.replaceChildren();
   function svg(tag,attributes){
     const node=document.createElementNS('http://www.w3.org/2000/svg',tag);
     for(const [key,value] of Object.entries(attributes))node.setAttribute(key,value);
     (tag==='path'?branches:canopy).append(node);
+    return node;
   }
-  const crownY=260-index*39;
-  $('treeStem').setAttribute('d',`M285 ${crownY} Q281 348 241 377 Q267 386 284 376 Q300 389 316 376 Q340 386 359 377 Q317 348 315 ${crownY}Z`);
-  $('treeHeartwood').setAttribute('d',`M293 ${crownY} Q289 352 263 373 Q292 361 304 376 Q310 368 332 374 Q310 352 306 ${crownY}Z`);
-  for(let i=0;i<=index;i++){
-    const y=280-i*42,side=i%2?1:-1,x=300+side*106;
+  const earned=branchesAt(weeks,index);
+  const crownY=earned.length?260-(earned.length-1)*56:289;
+  scene.querySelector('#treeStem').setAttribute('d',`M285 ${crownY} Q281 348 241 377 Q267 386 284 376 Q300 389 316 376 Q340 386 359 377 Q317 348 315 ${crownY}Z`);
+  scene.querySelector('#treeHeartwood').setAttribute('d',`M293 ${crownY} Q289 352 263 373 Q292 361 304 376 Q310 368 332 374 Q310 352 306 ${crownY}Z`);
+  for(const [i,week] of earned.entries()){
+    const y=branchY(i),side=i%2?1:-1,x=300+side*106;
     const path=`M300 ${Math.min(299,y+54)} Q${300+side*69} ${y+56} ${x} ${y}`;
     svg('path',{d:path,fill:'none',stroke:'#b56342','stroke-width':17,'stroke-linecap':'round'});
     svg('path',{d:path,fill:'none',stroke:'#f6ac63','stroke-width':9,'stroke-linecap':'round'});
-    const scale=weeks[i].points?0.88:0.58;
-    svg('use',{href:'#treeLeaves',transform:'translate('+x+' '+y+') scale('+scale+')'});
-    if(weeks[i].points>weeks[i].total_exp%100)svg('use',{href:'#treeFlower',x,y:y-19});
-    if(i===index)svg('use',{href:'#treeSpark',x:x+side*35,y:y-12});
+    const scale=0.88;
+    const tip=svg('g',{transform:`translate(${x} ${y})`});
+    tip.append(svg('use',{href:'#treeLeaves',transform:`scale(${scale})`}));
+    if(week.points>week.total_exp%100)svg('use',{href:'#treeFlower',x,y:y-19});
+    if(i===earned.length-1)svg('use',{href:'#treeSpark',x:x+side*35,y:y-12});
   }
-  svg('use',{href:'#treeLeaves',transform:'translate(300 '+crownY+') scale(1.16 1)'});
-  const week=weeks[index];
-  for(let i=0;i<Math.min(week.level,5);i++){
+  const crown=svg('g',{transform:`translate(300 ${crownY})`});
+  crown.append(svg('use',{href:'#treeLeaves',transform:earned.length?'scale(1.16 1)':'scale(.56)'}));
+  for(let i=0;i<earned.length;i++){
     const [x,y]=[[300,-45],[257,-14],[339,-20],[302,3],[326,-45]][i];
     svg('use',{href:'#treeFlower',x,y:crownY+y});
   }
 }
 
 function renderWeeklyHistory(){
-  const history=progress?.weekly_levels??[];
+  const history=forestWeeks(progress?.weekly_levels??[]);
   $('weeklyHistory').hidden=!history.length;
   if(!history.length)return;
-  const size=6;
-  treePage=Math.max(0,Math.min(treePage,Math.ceil(history.length/size)-1));
-  const end=history.length-treePage*size;
-  const weeks=history.slice(Math.max(0,end-size),end);
-  $('treeNav').hidden=history.length<=size;
-  $('olderWeeks').disabled=end<=size;
-  $('newerWeeks').disabled=!treePage;
+  const latest=Math.floor((history.length-1)/weeksPerTree);
+  if(treeIndex>=latest)treeIndex=null;
+  const index=treeIndex??latest;
+  const weeks=history.slice(index*weeksPerTree,(index+1)*weeksPerTree);
+  $('currentTree').hidden=index===latest;
   $('firstWeek').hidden=history.length!==1;
   const dates=new Intl.DateTimeFormat(lang,{day:'numeric',month:'numeric',year:'numeric',timeZone:'UTC'});
   const short=new Intl.DateTimeFormat(lang,{day:'numeric',month:'numeric',timeZone:'UTC'});
@@ -1035,17 +1075,22 @@ function renderWeeklyHistory(){
   list.replaceChildren();
   function show(index){
     const week=weeks[index];
+    const count=branchesAt(weeks,index).length;
+    $('treeNumber').replaceChildren(t('treeName').replace('{n}',(treeIndex??latest)+1),
+      element('span',t('treeWeek').replace('{n}',index+1).replace('{max}',weeksPerTree)),
+      element('span',branchLabel(count)));
     selectedWeek=week.week_start;
     for(const [i,button] of Array.from(list.children).entries()){
       button.setAttribute('aria-pressed',String(i===index));
-      button.classList.toggle('grown',i<=index);
+      button.classList.toggle('grown',i<=index && branchesAt(weeks,i).length===i+1);
     }
     drawTree(weeks,index);
     $('treeDate').textContent=dates.formatRange(new Date(selectedWeek),new Date(dateAfter(selectedWeek,6)));
     $('treeLevel').textContent=t('level')+' '+week.level;
-    const message=week.points>week.total_exp%100?'grewLevel':week.points?'grewPoints':'restWeek';
-    $('gardenMessage').textContent=t(message).replace('{points}',week.points).replace('{level}',week.level)
-      .replace('{n}',100-week.total_exp%100);
+    const message=week.points<branchExp?(selectedWeek===progress.current_week?'branchGoal':'missedBranch'):
+      count===weeksPerTree?'fullTree':week.points>week.total_exp%100?'grewLevel':'grewPoints';
+    $('gardenMessage').textContent=t(message).replace('{goal}',branchExp).replace('{level}',week.level)
+      .replace('{n}',branchExp-week.points);
     const stats=$('treeStats');
     stats.replaceChildren();
     for(const [key,value] of [['weeklyExp','+'+week.points],['totalExp',week.total_exp],['dailyTasks',week.tasks],['dailyChecks',week.checks]]){
@@ -1058,8 +1103,8 @@ function renderWeeklyHistory(){
       t('previousWeekLabel'):short.format(new Date(start));
     const button=element('button',label);
     button.type='button';
-    button.style.top=(280-i*42)/420*100+'%';
-    button.setAttribute('aria-label',label+' · '+dates.format(new Date(start)));
+    button.style.top=branchY(i)/420*100+'%';
+    button.setAttribute('aria-label',label+', '+dates.format(new Date(start)));
     button.onpointerenter=event=>{if(event.pointerType==='mouse')show(i);};
     button.onfocus=button.onclick=()=>show(i);
     list.append(button);

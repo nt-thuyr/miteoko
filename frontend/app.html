@@ -4,6 +4,7 @@
 <body>
 <header class="app-header"><div class="wrap top">
   <a class="brand" href="#home" aria-label="MiteOko"><img src="/icon-512.png" alt="" width="40" height="40"><strong>MiteOko</strong></a>
+<div class="nav-bar">
 <nav class="views" aria-label="MiteOko">
   <a href="#home" data-label="homeNav"><span data-icon="home" aria-hidden="true"></span></a>
   <a href="#reminders" data-label="heading"><span data-icon="schedule" aria-hidden="true"></span></a>
@@ -24,7 +25,7 @@
       <a id="guestLanding" class="menu-action" href="/" hidden><span class="menu-action-icon" data-icon="back" aria-hidden="true"></span><span data-t="backToLanding">Về trang giới thiệu</span></a>
     </div></details></div>
   </div>
-</div></header>
+</div></div></header>
 <main class="wrap app-main">
 <section id="home" class="view">
   <div class="intro"><div><span class="eyebrow" id="homeDate"></span><h1 data-t="homeNav">Trang chủ</h1></div></div>
@@ -62,9 +63,14 @@
 <section id="growth" class="view" hidden>
   <div class="intro"><div><span class="eyebrow" data-t="yourJourney">Hành trình của bạn</span><h1 data-t="growthNav">Thành tựu</h1></div></div>
   <div class="level-card"><div class="level-seal" aria-hidden="true">Lv<strong id="sealLevel">…</strong></div><div><h2 data-t="totalExp">Tổng EXP</h2><strong class="exp-score"><output id="expTotal">…</output> EXP</strong><progress id="levelBar" max="100" value="0" data-label="levelProgress"></progress><p id="levelCaption"></p></div></div>
-  <section class="panel effort"><div class="section-head"><h2 data-t="activityTitle"></h2><span id="weekSummary" class="section-meta"></span></div><div class="activity-layout"><div><div id="activityGrid" class="activity-grid"></div><div class="activity-key"><span data-t="activityKey"></span><i data-count="0">0</i><i data-count="1">1</i><i data-count="2">2</i><i data-count="3">3</i><i data-count="4">4+</i></div></div><div class="day-panel"><div id="activityDetail" role="status" aria-atomic="true"></div><button class="icon exp-help" type="button" data-icon="help" data-label="expRules"></button></div></div></section>
-  <section class="panel garden" id="weeklyHistory" aria-labelledby="historyTitle" hidden>
-    <h2 id="historyTitle" data-t="weeklyProgress"></h2>
+  <details open class="panel effort"><summary><h2 data-t="activityTitle"></h2></summary><p id="weekSummary" class="section-meta"></p><div class="activity-layout"><div><div id="activityGrid" class="activity-grid"></div><div class="activity-key"><span data-t="activityKey"></span><i data-count="0">0</i><i data-count="1">1</i><i data-count="2">2</i><i data-count="3">3</i><i data-count="4">4+</i></div></div><div class="day-panel"><div id="activityDetail" role="status" aria-atomic="true"></div><button class="icon exp-help" type="button" data-icon="help" data-label="expRules"></button></div></div></details>
+  <details open class="panel garden" id="weeklyHistory" aria-labelledby="historyTitle" hidden>
+    <summary><h2 id="historyTitle" data-t="weeklyProgress"></h2></summary>
+    <div class="forest-actions">
+      <strong id="treeNumber"></strong>
+      <button id="currentTree" class="text-action" type="button" data-t="currentTree" hidden></button>
+      <button id="openForest" class="secondary" type="button" data-t="myForest" aria-haspopup="dialog"></button>
+    </div>
     <div class="tree-layout">
       <div class="tree-scene">
         <svg viewBox="0 0 600 420" aria-hidden="true">
@@ -103,12 +109,13 @@
       </div>
     </div>
     <p id="firstWeek" class="section-meta" data-t="firstWeek" hidden></p>
-    <nav id="treeNav" class="task-pagination" hidden>
-      <button id="olderWeeks" class="secondary" type="button" data-t="olderWeeks"></button>
-      <button id="newerWeeks" class="secondary" type="button" data-t="newerWeeks"></button>
-    </nav>
-  </section>
-  <section class="panel badge-collection" aria-labelledby="badgesTitle"><div class="section-head"><h2 id="badgesTitle" data-t="badgesTitle"></h2></div><p id="badgesStatus" role="status" data-t="badgeLoading"></p><button id="retryBadges" class="text-action" type="button" data-t="retry" hidden></button><ul id="badges" class="badge-list"></ul></section>
+  </details>
+  <dialog id="forestDialog" aria-labelledby="forestTitle">
+    <div class="section-head"><h2 id="forestTitle" data-t="myForest"></h2><button type="button" class="icon" data-icon="close" data-label="close" id="closeForest"></button></div>
+    <p data-t="forestHint"></p>
+    <div id="forestList"></div>
+  </dialog>
+  <details open class="panel badge-collection" aria-labelledby="badgesTitle"><summary><h2 id="badgesTitle" data-t="badgesTitle"></h2></summary><p id="badgesStatus" role="status" data-t="badgeLoading"></p><button id="retryBadges" class="text-action" type="button" data-t="retry" hidden></button><ul id="badges" class="badge-list"></ul></details>
 </section>
 <button id="homeAdd" class="round-add new-task-button" type="button" aria-label="Tạo nhiệm vụ" data-label="newTask" data-icon="plus" hidden></button>
 </main>

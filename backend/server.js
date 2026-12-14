@@ -44,6 +44,7 @@ export function makeServer(db, options = {}) {
 export function createRequestHandler(db, { auth = false } = {}) {
   db=database(db);
   const assets = new Map(Object.entries({
+    '/forest.js':['forest.js','text/javascript'],
     '/dev':['app.html','text/html'], '/dev/':['app.html','text/html'],
     '/':['index.html','text/html'], '/app.html':['app.html','text/html'],
     '/app.js':['app.js','text/javascript'], '/landing.js':['landing.js','text/javascript'],
