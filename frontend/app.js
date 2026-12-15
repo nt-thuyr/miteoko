@@ -4,7 +4,7 @@ import {bindTheme} from './theme.js';
 import {playFireworks} from './celebration.js';
 import {courseMeetsInWeek,courseMeetsOnDate,coursesOverlap,dateAfter,dayMs,mondayOf,isEveReminder,reminderDay} from './course-calendar.js';
 import {parseTimetable} from './timetable-import.js';
-import {branchExp,treeArt,branchLayout,playNature,forestWeeks,weeksPerTree} from './forest.js';
+import {branchExp,treeArt,weekLayout,playNature,forestWeeks,weeksPerTree} from './forest.js';
 const $=id=>document.getElementById(id);
 const demoMode=location.pathname==='/dev'||location.pathname==='/dev/';
 let use12Hours=localStorage.getItem('miteoko-hour-format')==='12';
@@ -1022,7 +1022,7 @@ function renderWeeklyHistory(){
   $('nextTree').disabled=index===latest;
   $('prevTree').onclick=()=>{treeIndex=index-1;renderWeeklyHistory();};
   $('nextTree').onclick=()=>{treeIndex=index+1;renderWeeklyHistory();};
-  const layout=branchLayout(weeks);
+  const layout=weekLayout(weeks);
   const dates=new Intl.DateTimeFormat(lang,{day:'numeric',month:'numeric',year:'numeric',timeZone:'UTC'});
   const short=new Intl.DateTimeFormat(lang,{day:'numeric',month:'numeric',timeZone:'UTC'});
   const list=$('weekList');
@@ -1046,7 +1046,7 @@ function renderWeeklyHistory(){
     const start=new Date(week.week_start);
     const button=element('button',(grown?'✓ ':'')+short.format(start));
     button.classList.toggle('grown',grown);
-    button.classList.toggle('right',layout[i].slot%2===1);
+    button.classList.toggle('right',layout[i].right);
     button.style.top=layout[i].y/420*100+'%';
     button.setAttribute('aria-label',dates.format(start)+', '+t(grown?'earnedCrown':'missingCrown'));
     button.onpointerenter=event=>{if(event.pointerType==='mouse')show(i);};

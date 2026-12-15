@@ -3,7 +3,30 @@ import assert from 'node:assert/strict';
 import {openStore} from '../backend/store.js';
 import {makeServer} from '../backend/server.js';
 import {request} from './helpers/request.js';
-import {branchLayout,branchesAt,forestWeeks,treeArt,weeksPerTree} from '../frontend/forest.js';
+import {branchLayout,branchesAt,forestWeeks,treeArt,weekLayout,weeksPerTree} from '../frontend/forest.js';
+
+test('Mốc ngày luôn đi từ dưới lên, kể cả tuần không mọc tán',()=>{
+  for(let length=1;length<=weeksPerTree;length++){
+    for(let mask=0;mask<2**length;mask++){
+      const weeks=Array.from({length},(_,i)=>({points:mask & (1<<i)?30:0}));
+      const labels=weekLayout(weeks);
+      const tips=branchLayout(weeks);
+      let earned=0;
+      labels.forEach(({right,y},i)=>{
+        assert.ok(y>=50 && y<=370);
+        for(const previous of labels.slice(0,i)){
+          assert.ok(previous.y>y);
+          if(previous.right===right)assert.ok(previous.y-y>=90);
+        }
+        if(weeks[i].points){
+          assert.equal(tips[i].slot,earned++);
+          assert.equal(right,tips[i].slot%2===1);
+          assert.equal(branchLayout(weeks.slice(0,i+1))[i].slot,tips[i].slot);
+        }
+      });
+    }
+  }
+});
 
 test('Mỗi tuần đạt 30 EXP mọc đúng một cành, không cộng dồn tuần thiếu',()=>{
   const weeks=[25,30,0,150].map(points=>({points}));

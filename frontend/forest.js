@@ -24,29 +24,43 @@ export function branchesAt(weeks,index=weeks.length-1){
 // Fill the low fork first on each side, even when the earlier week was missed.
 const tips=[[234,251],[366,244],[252,169],[345,155]];
 const pairedTips=[[252,256],[348,190],[252,169],[345,106]];
-function branchSlots(weeks,pair){
+function branchSlots(weeks,count){
   // Any pair shares the low fork, including weeks 1+3 and 2+4.
-  if(pair){
-    let low=0,high=2;
-    return weeks.map(({points})=>points>=branchExp?low++:high++);
-  }
-
-  const slots=[0,1,2,3];
-  for(const side of [0,1]){
-    if(weeks[side]?.points<branchExp && weeks[side+2]?.points>=branchExp){
-      slots[side]=side+2;
-      slots[side+2]=side;
-    }
-  }
-  return slots;
+  let earned=0,unused=count;
+  return weeks.map(({points})=>points>=branchExp?earned++:unused++);
 }
 
 export function branchLayout(weeks){
-  const pair=branchesAt(weeks).length===2;
-  return branchSlots(weeks,pair).map(slot=>{
-    const [x,y]=(pair?pairedTips:tips)[slot];
+  const count=branchesAt(weeks).length;
+  return branchSlots(weeks,count).map(slot=>{
+    const [x,y]=(count===2?pairedTips:tips)[slot];
     return {slot,x,y};
   });
+}
+
+// Date buttons stay in calendar order. Only earned weeks consume a growing tip.
+export function weekLayout(weeks){
+  const layout=branchLayout(weeks);
+  if(!layout.length)return [];
+  const labels=layout.map(({slot,y},i)=>({
+    right:slot%2===1,
+    y:weeks[i].points>=branchExp?y:300-i*65
+  }));
+  // Prefer alternating sides for empty dates when both crowns allow it.
+  if(branchesAt(weeks).length===2 && layout.every(({slot},i)=>slot>=2||slot%2===i%2)){
+    labels.forEach((label,i)=>label.right=i%2===1);
+  }
+  // Leave room for touch targets on the same side, even across a missed week.
+  const gap=(a,b)=>a.right===b.right?94:12;
+  for(let i=labels.length-1;i>=0;i--){
+    const label=labels[i];
+    for(const later of labels.slice(i+1))label.y=Math.max(label.y,later.y+gap(label,later));
+  }
+  labels[0].y=Math.min(labels[0].y,weeks[0].points>=branchExp?298:360);
+  labels.forEach((label,i)=>{
+    for(const earlier of labels.slice(0,i))label.y=Math.min(label.y,earlier.y-gap(label,earlier));
+  });
+  return labels;
 }
 
 const species=[
