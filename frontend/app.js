@@ -1022,19 +1022,18 @@ function renderWeeklyHistory(){
   $('nextTree').disabled=index===latest;
   $('prevTree').onclick=()=>{treeIndex=index-1;renderWeeklyHistory();};
   $('nextTree').onclick=()=>{treeIndex=index+1;renderWeeklyHistory();};
-  treeScene.innerHTML=treeArt(weeks,index);
   const layout=branchLayout(weeks);
   const dates=new Intl.DateTimeFormat(lang,{day:'numeric',month:'numeric',year:'numeric',timeZone:'UTC'});
   const short=new Intl.DateTimeFormat(lang,{day:'numeric',month:'numeric',timeZone:'UTC'});
   const list=$('weekList');
   list.replaceChildren();
   function show(slot){
+    if(list.children[slot].getAttribute('aria-pressed')==='true')return;
     const week=weeks[slot];
     selectedWeek=week.week_start;
     Array.from(list.children).forEach((button,i)=>button.setAttribute('aria-pressed',String(i===slot)));
-    for(const crown of treeScene.querySelectorAll('.crown')){
-      crown.classList.toggle('highlight',Number(crown.dataset.week)===slot);
-    }
+    treeScene.innerHTML=treeArt(weeks.slice(0,slot+1),index);
+    treeScene.querySelector(`.crown[data-week="${slot}"]`)?.classList.add('highlight');
     $('treeDate').textContent=dates.formatRange(new Date(selectedWeek),new Date(dateAfter(selectedWeek,6)));
     const stats=$('treeStats');
     stats.replaceChildren();
