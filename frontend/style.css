@@ -301,6 +301,7 @@ html[lang="ja"] #badgeRewardTitle,html[lang="ja"] #badgeRewardName{font-family:i
 #weekList button.grown{background:#187256;color:white}
 #weekList button[aria-pressed=true]{outline:2px solid var(--ink);outline-offset:3px}
 #weekList button.grown:after{color:#53ad87}
+#weekList button[aria-pressed=true] ~ button.grown:after{content:none}
 .crown{transform-box:fill-box;transform-origin:center}
 .crown.highlight{transform:scale(1.09);filter:drop-shadow(0 0 3px white) drop-shadow(0 0 7px #ffcb39)}
 #weekDialog{width:min(360px,92vw);padding:0;border:0;border-radius:26px}
