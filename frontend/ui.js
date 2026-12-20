@@ -142,6 +142,10 @@ const copy={
   pushReason:['Nhận lời nhắc đúng giờ để không bỏ lỡ lịch học và nhiệm vụ.','授業やタスクの時間に合わせてお知らせします。'],
   pushDecline:['Để sau','あとで'],
   pushAllow:['Bật thông báo','通知をオンにする'],
+  pushHome:['Trong Safari, nhấn Chia sẻ → Thêm vào MH chính → Thêm. Nếu đã cài, bỏ qua bước này.','Safariで共有 → ホーム画面に追加 → 追加をタップします。追加済みの場合は次に進みます。'],
+  pushLaunch:['Mở MiteOko từ màn hình chính, vào menu tài khoản và chọn “Bật thông báo đẩy”.','ホーム画面からMiteOkoを開き、アカウントメニューで「プッシュ通知をオンにする」を選びます。'],
+  pushUnsupported:['Trình duyệt hoặc thiết bị này chưa hỗ trợ thông báo đẩy.','このブラウザまたは端末ではプッシュ通知を利用できません。'],
+  pushDemo:['Mở ứng dụng từ trang chủ để bật thông báo.','ホームからアプリを開いて通知をオンにしてください。'],
   pushHelp:['Trong menu tài khoản, chọn Bật thông báo đẩy và cấp quyền.','アカウントメニューからプッシュ通知をオンにしてください。'],
   disablePush:['Tắt thông báo đẩy','プッシュ通知をオフにする'],
   pushDisabled:['Đã tắt thông báo đẩy','プッシュ通知をオフにしました'],
@@ -219,7 +223,7 @@ export function bindInstall(trigger,onAvailable=()=>{}){
     title.textContent=t(appleMobile?'homeTitle':'install');
     body.replaceChildren();
     if(prompt)body.append(element('p',t('installBenefit')));
-    else installSteps.forEach((key,i)=>{
+    else installSteps.filter(key=>key!=='openStep').forEach((key,i)=>{
       const row=element('div');
       row.className='step';
       const text=element('p',t(key));

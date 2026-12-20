@@ -727,8 +727,7 @@ function paint(){
   showAccount();
   paintPushSetting();
   $('install').hidden=installation.installed;
-  if(appleMobile)$('install').lastElementChild.textContent=t('homeTitle');
-  $('notify').hidden=!pushReady;
+  if(appleMobile&&lang==='vi')$('install').lastElementChild.textContent='Cài đặt MiteOko';
   list();taskList();timetable();setCourseBusy(courseBusy);
   renderProgress();
   if(activeRewardBadge)paintBadgeReward();
@@ -966,7 +965,6 @@ if(demoMode){
   for(const link of document.querySelectorAll('.app-header .brand,.views a')){
     if(link.hash!=='#growth')link.href='/app.html'+link.hash;
   }
-  $('notify').hidden=true;
 }
 let treeIndex=null,selectedWeek='',stopSound;
 const treeScene=document.querySelector('.tree-scene svg');
@@ -1288,7 +1286,8 @@ $('notify').onclick=async()=>{
   markHint();
   $('pushHint')?.remove();
   const disabling=Boolean(device);
-  if(!pushReady)return;
+  if(appleMobile&&!standalone){guide('enable',['pushHome','pushLaunch']);return;}
+  if(!pushReady){guide('enable',[demoMode?'pushDemo':supportsPush?'pushFailed':'pushUnsupported']);return;}
   if(!device&&Notification.permission==='denied'){guide('enable',['denied']);return;}
   $('notify').disabled=true;
   try{
@@ -1348,7 +1347,7 @@ if(account&&supportsPush){
     pushReady=Boolean(registration?.pushManager);
   }catch{$('status').textContent=t('pushFailed');}
 }
-$('notify').hidden=$('notify').disabled=!pushReady;
+$('notify').disabled=false;
 const introKey=appleMobile?'miteoko-home-push-intro':'miteoko-push-intro';
 function showPushIntro(){
   if(!pushReady||device||Notification.permission==='denied'||document.querySelector('dialog[open]'))return;
