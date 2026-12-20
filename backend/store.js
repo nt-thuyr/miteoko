@@ -154,16 +154,19 @@ export async function saveCourse(db, id, body, minute=currentMinute()) {
     const preserveLegacy=previous&&!previous.start_date&&!previous.end_date&&!body?.start_date&&!body?.end_date;
     Object.assign(course,datesProvided||!previous?validateCourseDates(body,weekday,!preserveLegacy):
       validateCourseDates(previous,weekday));
-    if(previous?.week_starts)course.week_starts=JSON.parse(previous.week_starts);
+    if(Object.hasOwn(body,'week_starts')){
+      if(body.week_starts!==null)course.week_starts=validateWeekStarts(body.week_starts);
+    }else if(previous?.week_starts)course.week_starts=JSON.parse(previous.week_starts);
+    const weeks=course.week_starts?JSON.stringify(course.week_starts):null;
     if((await checkCourseOverlap(db,course,id)).length)
       throw conflict('overlap','Giờ học trùng với môn khác trong cùng ngày. Chọn khung giờ khác.');
     let saved=id;
     if(id===null){
-      saved=Number((await db.prepare('INSERT INTO courses(name,weekday,starts,ends,user_id,start_date,end_date) VALUES (?,?,?,?,?,?,?)')
-        .run(name,weekday,starts,ends,currentUser(),course.start_date,course.end_date)).lastInsertRowid);
+      saved=Number((await db.prepare('INSERT INTO courses(name,weekday,starts,ends,user_id,start_date,end_date,week_starts) VALUES (?,?,?,?,?,?,?,?)')
+        .run(name,weekday,starts,ends,currentUser(),course.start_date,course.end_date,weeks)).lastInsertRowid);
     }else{
-      await db.prepare('UPDATE courses SET name=?,weekday=?,starts=?,ends=?,start_date=?,end_date=?,version=version+1 WHERE user_id=? AND id=?')
-        .run(name,weekday,starts,ends,course.start_date,course.end_date,currentUser(),id);
+      await db.prepare('UPDATE courses SET name=?,weekday=?,starts=?,ends=?,start_date=?,end_date=?,week_starts=?,version=version+1 WHERE user_id=? AND id=?')
+        .run(name,weekday,starts,ends,course.start_date,course.end_date,weeks,currentUser(),id);
       if(previous.weekday!==weekday)
         await db.prepare('UPDATE reminders SET effective_minute=MAX(effective_minute,?) WHERE user_id=? AND course_id=?').run(minute,currentUser(),id);
       const reminders=await db.prepare('SELECT id,time,minutes_before FROM reminders WHERE user_id=? AND course_id=?').all(currentUser(),id);

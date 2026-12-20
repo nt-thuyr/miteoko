@@ -75,3 +75,18 @@ test('existing databases gain optional course date columns',async t=>{
   await saveCourse(db,legacy.id,{name:'Môn cũ',weekday:1,starts:'15:00',ends:'16:00',start_date:null,end_date:null,version:1});
   assert.equal(db.prepare('SELECT start_date FROM courses WHERE id=?').get(legacy.id).start_date,null);
 });
+
+test('specific weeks persist, allow alternating classes and can revert to weekly',async t=>{
+  const db=openStore(':memory:');t.after(()=>db.close());
+  const course={...mondayCourse,start_date:'2026-09-07',end_date:'2026-09-27'};
+  const id=await saveCourse(db,null,{...course,week_starts:['2026-09-21','2026-09-07']});
+  const read=()=>db.prepare('SELECT week_starts FROM courses WHERE id=?').get(id).week_starts;
+  assert.deepEqual(JSON.parse(read()),['2026-09-07','2026-09-21']);
+  await assert.rejects(saveCourse(db,id,{...course,version:1,week_starts:[]}));
+  await saveCourse(db,id,{...course,version:1,week_starts:['2026-09-07']});
+  assert.deepEqual(JSON.parse(read()),['2026-09-07']);
+  await saveCourse(db,null,{...course,name:'Other',week_starts:['2026-09-14']});
+  await assert.rejects(saveCourse(db,id,{...course,version:2,week_starts:null}),/trùng/);
+  await saveCourse(db,id,{...course,version:2,ends:'12:00',starts:'11:00',week_starts:null});
+  assert.equal(read(),null);
+});

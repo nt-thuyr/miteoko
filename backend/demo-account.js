@@ -88,4 +88,6 @@ export async function seedDemo(tx,now=new Date()){
     SELECT ?,monday,points,1+CAST(points/100 AS INTEGER) FROM totals`)
     .run(JSON.stringify(weeks.slice(0,workload.length+1)),user,user);
   await evaluateBadges(tx,now);
+  // The demo student imported their timetable, then switched to weekly classes.
+  await tx.prepare('UPDATE courses SET week_starts=NULL WHERE user_id=?').run(user);
 }

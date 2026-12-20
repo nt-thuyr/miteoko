@@ -61,7 +61,8 @@
     <div id="tasks"></div><nav id="taskPagination" class="task-pagination" data-label="pages" hidden><button id="taskPrev" type="button" class="secondary" data-t="previousPage">Trước</button><span id="taskPageInfo" aria-live="polite"></span><button id="taskNext" type="button" class="secondary" data-t="nextPage">Sau</button></nav></section>
 </section>
 <section id="growth" class="view" hidden>
-  <div class="intro"><div><span class="eyebrow" data-t="yourJourney">Hành trình của bạn</span><h1 data-t="growthNav">Thành tựu</h1></div></div>
+  <div class="intro"><div><span class="eyebrow" data-t="yourJourney">Hành trình của bạn</span><h1 data-t="growthNav">Thành tựu</h1></div><button id="shareGrowth" type="button" class="secondary" data-t="shareGrowth" disabled></button></div>
+
   <div class="level-card"><div class="level-seal" aria-hidden="true">Lv<strong id="sealLevel">…</strong></div><div><h2 data-t="totalExp">Tổng EXP</h2><strong class="exp-score"><output id="expTotal">…</output> EXP</strong><progress id="levelBar" max="100" value="0" data-label="levelProgress"></progress><p id="levelCaption"></p></div></div>
   <details open class="panel garden" id="weeklyHistory" aria-labelledby="historyTitle" hidden>
     <summary><h2 id="historyTitle" data-t="weeklyProgress"></h2></summary>
@@ -112,6 +113,7 @@
 <dialog id="taskEditor" aria-labelledby="taskHeading"><form id="taskForm"><div class="section-head"><h2 id="taskHeading" data-t="editTask"></h2><button id="cancelTask" class="icon" type="button" data-icon="close" data-label="cancel"></button></div>
 <label><span data-t="taskTitle"></span><input id="taskTitle" required maxlength="200"></label>
 <label><span data-t="deadline"></span><input id="taskDeadline" type="date"></label><label><span data-t="deadlineTime"></span><input id="taskDeadlineTime" type="text" class="clock-input" inputmode="numeric" pattern="([01][0-9]|2[0-3]):[0-5][0-9]" maxlength="5" placeholder="HH:mm"></label>
+<output id="deadlineSummary" for="taskDeadline taskDeadlineTime"></output>
 <label><span data-t="optionalCourse"></span><select id="taskCourse"></select></label>
 <label><span data-t="note"></span><textarea id="taskNote" maxlength="4000"></textarea></label>
 <p id="taskError" role="alert"></p><button id="saveTask" class="save" data-t="saveTask"></button></form></dialog>
@@ -133,13 +135,28 @@
     <button id="saveImport" class="save" type="button" data-t="importSave">Lưu lịch đã chọn</button>
   </div>
 </dialog>
+<dialog id="shareDialog" aria-labelledby="shareTitle">
+  <div class="section-head"><h2 id="shareTitle" data-t="shareTitle"></h2><button type="button" id="closeShare" class="icon" data-icon="close" data-label="close"></button></div>
+  <img id="growthImage" hidden data-label="shareTitle" alt="">
+  <p id="shareFeedback" role="status"></p>
+  <div class="form-actions" id="imageActions" hidden>
+    <a id="downloadGrowth" class="secondary" download="MiteOko.png" data-t="downloadImage"></a>
+    <button id="sendGrowth" type="button" class="save" data-t="shareImage"></button>
+  </div>
+</dialog>
 <dialog id="courseEditor" aria-labelledby="courseTitle"><form id="courseForm" aria-labelledby="courseTitle">
 <div class="section-head"><h2 id="courseTitle"></h2><button id="closeCourse" type="button" class="icon" data-icon="close" data-label="close"></button></div>
 <label><span data-t="subject"></span><input id="courseName" type="text" required maxlength="120" autocomplete="off"></label>
 <div class="course-fields"><label><span data-t="weekday"></span><select id="courseDay" required></select></label>
 <label><span data-t="starts"></span><input id="courseStarts" type="text" class="clock-input" inputmode="numeric" pattern="([01][0-9]|2[0-3]):[0-5][0-9]" maxlength="5" placeholder="HH:mm" required></label>
 <label><span data-t="ends"></span><input id="courseEnds" type="text" class="clock-input" inputmode="numeric" pattern="([01][0-9]|2[0-3]):[0-5][0-9]" maxlength="5" placeholder="HH:mm" required></label></div>
-<div class="form-grid course-date-fields"><label><span data-t="courseStartDate">Ngày bắt đầu (không bắt buộc)</span><input id="courseStartDate" type="date"></label><label><span data-t="courseEndDate">Ngày kết thúc (không bắt buộc)</span><input id="courseEndDate" type="date"></label></div>
+<label><span data-t="recurrence"></span><select id="courseRepeat"><option value="weekly" data-t="eachWeek"></option><option value="specific" data-t="specificWeeks"></option></select></label>
+<div id="weekPicker" hidden>
+  <div class="schedule-weeks"><button id="earlierWeeks" type="button" class="secondary" data-label="earlierWeeks">‹</button><span id="weekPeriod" aria-live="polite"></span><button id="laterWeeks" type="button" class="secondary" data-label="laterWeeks">›</button></div>
+  <div id="weekChoices" role="group" data-label="pickClasses"></div>
+  <small><span data-t="pickClasses"></span> · <span id="weekCount" aria-live="polite"></span></small>
+</div>
+<div id="courseDates" class="form-grid course-date-fields"><label><span data-t="courseStartDate">Ngày bắt đầu (không bắt buộc)</span><input id="courseStartDate" type="date"></label><label><span data-t="courseEndDate">Ngày kết thúc (không bắt buộc)</span><input id="courseEndDate" type="date"></label></div>
 <p id="courseError" role="alert"></p><div class="form-actions"><button id="saveCourse" class="save" data-t="saveCourse"></button><button id="cancelCourse" type="button" class="secondary" data-t="cancel"></button></div>
 </form></dialog>
 <dialog id="courseDeleteDialog" aria-labelledby="courseDeleteTitle" aria-describedby="courseDeleteDescription">

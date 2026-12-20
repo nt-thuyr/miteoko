@@ -114,7 +114,9 @@ test('Demo sessions persist edits, earn EXP and stay separate from the guest',as
   assert.equal(first.status,200);
   const {cookie}=first;
   assert.equal(first.body.name,'Minh Anh');
-  assert.equal((await demo('/api/courses',cookie)).body.length,5);
+  const demoCourses=(await demo('/api/courses',cookie)).body;
+  assert.equal(demoCourses.length,5);
+  assert.ok(demoCourses.every(course=>!course.week_starts&&!course.end_date));
   assert.equal((await demo('/api/reminders',cookie)).body.length,6);
   const before=(await demo('/api/levels',cookie)).body;
   assert.equal(before.total_exp,780);
