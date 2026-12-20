@@ -160,6 +160,16 @@
 </dialog>
 <dialog id="levelUpDialog" aria-labelledby="levelUpTitle" aria-describedby="levelReward"><div class="level-celebration" aria-hidden="true"><div class="disco-ball"></div></div><h2 id="levelUpTitle" data-t="levelUp"></h2><p id="newLevel"></p><p id="levelReward"></p><button id="continuePlay" class="save" data-t="continuePlay" autofocus></button></dialog>
 <dialog id="badgeRewardDialog" aria-labelledby="badgeRewardTitle" aria-describedby="badgeRewardName badgeRewardDescription"><div id="badgeRewardArt" class="badge-reward-art" aria-hidden="true"></div><h2 id="badgeRewardTitle" data-t="badgeUnlocked">Huy hiệu mới</h2><p id="badgeRewardName"></p><p id="badgeRewardDescription"></p><button id="continueBadge" class="save" type="button" data-t="continuePlay" autofocus>Tiếp tục</button></dialog>
+<dialog id="installIntro" aria-labelledby="installTitle">
+  <h2 id="installTitle" data-t="install"></h2>
+  <p data-t="installGuide"></p>
+  <p data-t="android"></p>
+  <p data-t="desktopInstall"></p>
+  <div class="form-actions">
+    <button type="button" id="dismissInstall" class="secondary" data-t="close" autofocus></button>
+    <button type="button" id="confirmInstall" class="save" data-t="install" hidden></button>
+  </div>
+</dialog>
 <dialog id="pushIntro" aria-labelledby="pushTitle" aria-describedby="pushDescription">
   <h2 tabindex="-1" autofocus id="pushTitle" data-t="pushRequest"></h2>
   <p id="pushDescription" data-t="pushReason"></p>

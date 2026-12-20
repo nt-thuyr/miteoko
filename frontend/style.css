@@ -350,5 +350,6 @@ html:has(#forest:not([hidden])){overflow:hidden}
   .forest-actions{gap:5px;font-size:.8rem}
   #openForest{padding:10px;font-size:.76rem}
 }
+#status button{pointer-events:auto;background:transparent;color:inherit;font:inherit;text-align:left;text-decoration:underline;cursor:pointer;padding:3px;border:0}
 #pushTitle{text-wrap:balance;outline:none!important}
 #pushDescription{margin-top:10px;color:var(--muted)}

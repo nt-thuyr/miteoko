@@ -1254,12 +1254,45 @@ $('help').onclick=()=>{
 for(const button of document.querySelectorAll('.exp-help'))
   button.onclick=()=>guide('expRules',['ruleOnTime','ruleLate','ruleCheck','ruleUndo','ruleLevel']);
 $('closeGuide').onclick=()=>$('guide').close();
-window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();promptInstall=e;});
-window.addEventListener('appinstalled',()=>{installed=true;paint();});
-$('install').onclick=async()=>{
-  closeAccountMenu();
-  if(promptInstall){const p=promptInstall;promptInstall=null;await p.prompt();}
-  else guide('install',['installGuide','android','pushHelp']);
+const installIntro=$('installIntro');
+const installKey='miteoko-install-intro';
+const lastHintKey='miteoko-last-hint';
+function markHint(){
+  localStorage.setItem(lastHintKey,String(Date.now()));
+}
+function showInstall(){
+  if(installed)return;
+  $('confirmInstall').hidden=!promptInstall;
+  installIntro.showModal();
+  localStorage.setItem(installKey,'seen');
+  markHint();
+}
+window.addEventListener('beforeinstallprompt',event=>{
+  event.preventDefault();
+  promptInstall=event;
+  $('confirmInstall').hidden=false;
+});
+window.addEventListener('appinstalled',()=>{
+  installed=true;
+  promptInstall=null;
+  installIntro.close();
+  $('installHint')?.remove();
+  paint();
+});
+$('install').onclick=()=>{closeAccountMenu();showInstall();};
+$('dismissInstall').onclick=()=>installIntro.close();
+$('confirmInstall').onclick=async()=>{
+  const prompt=promptInstall;
+  if(!prompt)return;
+  promptInstall=null;
+  $('confirmInstall').hidden=true;
+  try{
+    await prompt.prompt();
+    await prompt.userChoice;
+    installIntro.close();
+  }catch{
+    // Keep the manual instructions available if the native prompt fails.
+  }
 };
 function paintPushSetting(){
   icon($('notify').firstElementChild,device?'bellOff':'bell');
@@ -1283,6 +1316,8 @@ new MutationObserver(()=>{
 }).observe(statusNotice,{childList:true});
 $('notify').onclick=async()=>{
   closeAccountMenu();
+  markHint();
+  $('pushHint')?.remove();
   const disabling=Boolean(device);
   if(!pushRegistration||!('PushManager' in window)||!('Notification' in window)){guide('enable',['installGuide','android','pushHelp']);return;}
   $('notify').disabled=true;
@@ -1346,12 +1381,41 @@ $('notify').disabled=!account;
 const introKey='miteoko-push-intro';
 const firstVisit=!localStorage.getItem(introKey)&&
   (!('Notification' in window)||Notification.permission==='default');
-if(account&&!device&&(sampleMode||firstVisit)&&!document.querySelector('dialog[open]')){
+function showPushIntro(){
+  if(!account||device||!(sampleMode||firstVisit)||document.querySelector('dialog[open]'))return;
   const intro=$('pushIntro');
   $('enablePush').onclick=()=>{intro.close();if(!device)$('notify').click();};
   $('dismissPush').onclick=()=>intro.close();
   intro.showModal();
+  markHint();
   if(!sampleMode)localStorage.setItem(introKey,'seen');
   const timer=setTimeout(()=>intro.close(),15000);
   intro.addEventListener('close',()=>clearTimeout(timer),{once:true});
 }
+if(account&&!installed&&!localStorage.getItem(installKey)&&!document.querySelector('dialog[open]')){
+  installIntro.addEventListener('close',showPushIntro,{once:true});
+  showInstall();
+}else showPushIntro();
+
+// Alternate eligible reminders, with one shared cooldown across visits.
+function remindSetup(){
+  if(document.hidden||statusNotice.textContent||document.querySelector('dialog[open], #accountMenu[open]'))return;
+  if(Date.now()-Number(localStorage.getItem(lastHintKey))<24*60*60*1000)return;
+  const canInstall=!installed&&promptInstall;
+  const canNotify=!device&&!$('notify').disabled&&pushRegistration&&'PushManager' in window&&'Notification' in window;
+  if(!canNotify&&!canInstall)return;
+  const install=canInstall&&(!canNotify||localStorage.getItem('miteoko-last-hint-type')!=='install');
+  const type=install?'install':'push';
+  const button=element('button',t(type+'Nudge'));
+  button.id=type+'Hint';
+  button.onclick=()=>{
+    statusNotice.replaceChildren();
+    if(install)showInstall();
+    else if(Notification.permission==='denied')guide('enable',['denied']);
+    else if(!device)$('notify').click();
+  };
+  statusNotice.replaceChildren(button);
+  localStorage.setItem('miteoko-last-hint-type',type);
+  markHint();
+}
+if(account&&!sampleMode)setInterval(remindSetup,60000);
