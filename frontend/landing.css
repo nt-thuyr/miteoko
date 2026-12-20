@@ -15,3 +15,4 @@ html[lang="ja"] .landing-copy h1{letter-spacing:0}
 @media(max-width:760px){.landing-main{grid-template-columns:minmax(0,1fr);gap:24px;padding-block:4px 22px}.landing-art{grid-row:1;min-height:clamp(230px,43dvh,410px);border-radius:28px}.landing-copy{grid-row:2;max-width:none}.landing-copy h1{font-size:clamp(2.4rem,9vw,4.2rem)}.landing-copy>p{font-size:1rem;margin-top:14px}.landing-actions{max-width:none;margin-top:26px}.landing-install{grid-row:3}.art-clock-face{width:min(82%,190px)}}
 @media(max-width:420px){.art-clock-face{width:min(82%,155px)}.art-tag{padding:8px 11px;font-size:.78rem}.landing-actions a{min-height:54px}.landing-install{padding:12px}.landing-install-copy{gap:8px}.landing-install-icon{width:36px;height:36px}}
 @media(max-width:330px){.landing-page .brand{gap:6px}.landing-page .brand strong{font-size:1rem}}
+.landing-guest svg{flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}

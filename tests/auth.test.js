@@ -5,12 +5,13 @@ import {openStore} from '../backend/store.js';
 import {makeServer} from '../backend/server.js';
 import {createClient} from '@libsql/client';
 import {initializeRemoteDatabase} from '../backend/remote-store.js';
+import {branchesAt,weeksPerTree} from '../frontend/forest.js';
 import {reminderDay} from '../frontend/course-calendar.js';
 
-function caller(server) {
+function caller(server,extraHeaders={}) {
   return async (path, cookie='', method='GET', body) => {
     const req=Readable.from(body === undefined ? [] : [JSON.stringify(body)]);
-    Object.assign(req,{url:path,method,headers:{host:'localhost',cookie,'content-type':'application/json'}});
+    Object.assign(req,{url:path,method,headers:{...extraHeaders,host:'localhost',cookie,'content-type':'application/json'}});
     let status=200, headers={};
     const result=await new Promise((resolve,reject)=>{
       const res={
@@ -101,4 +102,71 @@ test('guest data stays private and first Google login claims it across devices',
     if(previous.secret===undefined)delete process.env.GOOGLE_CLIENT_SECRET;else process.env.GOOGLE_CLIENT_SECRET=previous.secret;
     db.close();
   }
+});
+
+test('Demo sessions persist edits, earn EXP and stay separate from the guest',async t=>{
+  const client=createClient({url:'file::memory:'});
+  t.after(()=>client.close());
+  const server=makeServer(await initializeRemoteDatabase(client),{auth:true});
+  const demo=caller(server,{'x-miteoko-demo':'1'});
+  const guest=caller(server);
+  const first=await demo('/api/auth/demo','','POST');
+  assert.equal(first.status,200);
+  const {cookie}=first;
+  assert.equal(first.body.name,'Minh Anh');
+  assert.equal((await demo('/api/courses',cookie)).body.length,5);
+  assert.equal((await demo('/api/reminders',cookie)).body.length,6);
+  const before=(await demo('/api/levels',cookie)).body;
+  assert.equal(before.total_exp,780);
+  assert.equal(before.level,8);
+  const lastTree=Math.floor((before.weekly_levels.length-1)/weeksPerTree);
+  assert.equal(lastTree+1,8);
+  const branches=Array.from({length:lastTree+1},(_,i)=>branchesAt(before.weekly_levels.slice(i*weeksPerTree,(i+1)*weeksPerTree)).length);
+  assert.deepEqual(branches,[2,3,1,4,2,1,3,3]);
+  assert.deepEqual(before.new_badges,[]);
+  const badge=code=>before.badges.find(b=>b.code===code);
+  assert.equal(badge('opening').level,1);
+  assert.equal(badge('heartbeat').progress,6);
+  assert.equal(badge('deadline').progress,47);
+  assert.equal(badge('aura').progress,780);
+  assert.equal(badge('hello').level,0);
+  assert.equal(badge('journey').level,0);
+  let total=0;
+  for(const week of before.weekly_levels){
+    total+=week.points;
+    assert.equal(week.total_exp,total);
+  }
+  assert.equal(total,780);
+  const pending=(await demo('/api/tasks',cookie)).body.filter(t=>!t.completed_at);
+  for(const [index,task] of pending.slice(0,3).entries()){
+    const reward=await demo('/api/tasks/'+task.id,cookie,'PATCH',{status:'completed'});
+    assert.equal(reward.status,200);
+    assert.equal(reward.body.exp_delta,10);
+    assert.equal(reward.body.level_up,index===1?9:null);
+    assert.deepEqual(reward.body.new_badges,index===2?['deadline']:[]);
+  }
+  await demo('/api/auth/demo',cookie,'POST');
+  assert.equal((await demo('/api/levels',cookie)).body.total_exp,810);
+  const reminder=(await demo('/api/reminders',cookie)).body.find(r=>r.kind==='daily');
+  const notification=await client.execute({
+    sql:`INSERT INTO notifications(user_id,reminder_key,due_minute,message)
+      SELECT user_id,id,?,'Daily reminder' FROM reminders WHERE id=?`,
+    args:[Math.floor(Date.now()/60000),reminder.id]
+  });
+  const checked=await demo('/api/notifications/'+notification.lastInsertRowid+'/check',cookie,'POST',{});
+  assert.deepEqual(checked.body.new_badges,['heartbeat']);
+  assert.deepEqual((await guest('/api/tasks',cookie)).body,[]);
+  const subscription={endpoint:'https://web.push.apple.com/demo',keys:{
+    p256dh:Buffer.alloc(65).toString('base64url'),auth:Buffer.alloc(16).toString('base64url')
+  }};
+  const restore={subscription,restoreOnly:true};
+  assert.equal((await demo('/api/push/devices',cookie,'POST',{subscription})).status,200);
+  assert.equal((await demo('/api/push/devices',cookie,'POST',restore)).body.active,true);
+  const guestDevice={...subscription,endpoint:'https://web.push.apple.com/guest'};
+  const synced=await guest('/api/push/devices',cookie,'POST',{subscription:guestDevice});
+  assert.equal(synced.body.ok,true);
+  assert.equal((await demo('/api/auth/logout',cookie,'POST')).status,200);
+  const next=await demo('/api/auth/demo','','POST');
+  assert.equal((await demo('/api/push/devices',next.cookie,'POST',restore)).body.active,false);
+  assert.equal((await demo('/api/tasks',cookie)).status,401);
 });

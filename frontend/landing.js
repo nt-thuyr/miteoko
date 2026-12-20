@@ -14,7 +14,8 @@ function paint(){
   const c=copy[lang];document.documentElement.lang=lang;updateTheme();
   paintLanguageToggle($('landingLanguage'));
   $('landingTitle').textContent=c.title;$('landingSubtitle').textContent=c.subtitle;
-  $('landingGoogleText').textContent=c.google;$('landingGuest').firstChild.textContent=c.guest+' ';
+  $('landingDemoText').textContent=lang==='vi'?'Khám phá tài khoản mẫu':'デモアカウントを試す';
+  $('landingGoogleText').textContent=c.google;$('landingGuestText').textContent=c.guest;
   $('landingInstallTitle').textContent=c.install;$('landingInstallSubtitle').textContent=c.installSub;
   $('landingInstallButton').setAttribute('aria-label',c.install);
   if($('landingInstallHelp').textContent)$('landingInstallHelp').textContent=c.installHelp;

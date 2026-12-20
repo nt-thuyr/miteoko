@@ -6,7 +6,9 @@ import {courseMeetsInWeek,courseMeetsOnDate,coursesOverlap,dateAfter,dayMs,monda
 import {parseTimetable} from './timetable-import.js';
 import {branchExp,treeArt,weekLayout,playNature,forestWeeks,weeksPerTree} from './forest.js';
 const $=id=>document.getElementById(id);
-const demoMode=location.pathname==='/dev'||location.pathname==='/dev/';
+const gardenRoute=location.pathname==='/dev'||location.pathname==='/dev/';
+const sampleMode=gardenRoute&&new URLSearchParams(location.search).get('account')==='demo';
+const demoMode=gardenRoute&&!sampleMode;
 let use12Hours=localStorage.getItem('miteoko-hour-format')==='12';
 let tasks=[],taskEditing=null,progress=null;
 let progressLoading=true;
@@ -30,7 +32,24 @@ document.addEventListener('click',event=>{if(!$('accountMenu').contains(event.ta
 document.addEventListener('keydown',event=>{if(event.key==='Escape'&&$('accountMenu').open)closeAccountMenu();});
 $('googleLogout').onclick=async()=>{try{await api('auth/logout','POST');location.replace('/');}catch{$('status').textContent=t('failed');}};
 const pushRegistration=!demoMode&&'serviceWorker' in navigator
-  ? navigator.serviceWorker.register('/sw.js',{type:'module'}).then(()=>navigator.serviceWorker.ready).catch(()=>null)
+  ? navigator.serviceWorker.register('/sw.js',{type:'module',scope:sampleMode?'/dev':'/'}).then(async registration=>{
+      // A root worker may already control this page while the demo worker installs.
+      if(!registration.active){
+        const worker=registration.installing??registration.waiting;
+        if(!worker)return null;
+        await new Promise(resolve=>{
+          const check=()=>{
+            if(worker.state==='activated'||worker.state==='redundant'){
+              worker.removeEventListener('statechange',check);
+              resolve();
+            }
+          };
+          worker.addEventListener('statechange',check);
+          check();
+        });
+      }
+      return registration.active?registration:null;
+    }).catch(()=>null)
   : null;
 let installed=matchMedia('(display-mode: standalone)').matches || navigator.standalone;
 const api=async(path,method='GET',body)=>{
@@ -41,7 +60,7 @@ const api=async(path,method='GET',body)=>{
   const controller=new AbortController();
   const timeout=setTimeout(()=>controller.abort(),15000);
   try{
-    const r=await fetch('/api/'+path,{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:controller.signal});
+    const r=await fetch('/api/'+path,{method,headers:{'Content-Type':'application/json',...(sampleMode?{'X-Miteoko-Demo':'1'}:{})},body:JSON.stringify(body),signal:controller.signal});
     const data=await r.json().catch(error=>{if(controller.signal.aborted)throw error;return null;});
     if(!r.ok){
       const error=new Error(data?.error??t('failed'));error.status=r.status;error.code=data?.code;throw error;
@@ -542,14 +561,12 @@ function renderHome(){
     const info=element('span');info.append(element('strong',row.kind==='course'?subject(courseFor(row)?.name||t('byCourse'),lang):t('checkIn')),element('small',label(row)));
     card.append(time,info);reminderRoot.append(card);
   }
-  const timed=tasks.filter(task=>taskTiming(task)).sort((a,b)=>a.deadline.localeCompare(b.deadline));
-  const overdue=timed.filter(task=>taskTiming(task)==='late');
-  const dueSoon=timed.filter(task=>taskTiming(task)==='dueSoon');
+  const overdue=tasks.filter(task=>taskTiming(task)==='late').sort((a,b)=>a.deadline.localeCompare(b.deadline));
   $('overduePanel').hidden=!overdue.length;
   $('homeOverdue').replaceChildren(...overdue.slice(0,3).map(task=>deadlineRow(task,'late')));
-  $('homeDeadlines').replaceChildren(...dueSoon.slice(0,3).map(task=>deadlineRow(task,'dueSoon')));
   const taskRoot=$('homeTasks');taskRoot.replaceChildren();
-  const upcoming=tasks.filter(task=>!task.completed_at&&!timed.includes(task)).sort((a,b)=>(a.deadline||'9999').localeCompare(b.deadline||'9999')).slice(0,Math.max(0,3-dueSoon.length));
+  const upcoming=tasks.filter(task=>!task.completed_at&&taskTiming(task)!=='late')
+    .sort((a,b)=>(a.deadline||'9999').localeCompare(b.deadline||'9999')).slice(0,3);
   for(const task of upcoming){
     const card=element('div');card.className='home-line';
     const toggle=element('input');toggle.type='checkbox';toggle.setAttribute('aria-label',t('finishTask')+' '+task.title);
@@ -563,7 +580,7 @@ function renderHome(){
     };
     card.append(toggle,info);taskRoot.append(card);
   }
-  if(!dueSoon.length&&!upcoming.length)hint(taskRoot,tasks.length?'allCaughtUp':'nothingUrgent');
+  if(!upcoming.length)hint(taskRoot,tasks.length?'allCaughtUp':'nothingUrgent');
 }
 let timingSnapshot='';
 function deadlineRow(task,timing){
@@ -963,11 +980,20 @@ function setSound(enabled){
   stopSound=enabled?playNature(()=>setSound(false)):null;
   $('natureSound').setAttribute('aria-pressed',String(!!stopSound));
 }
-$('natureSound').onclick=()=>setSound(!stopSound);
+const soundKey='miteoko-forest-sound';
+function restoreSound(){
+  if(!stopSound&&localStorage.getItem(soundKey)!=='off')setSound(true);
+}
+$('natureSound').onclick=()=>{
+  const enabled=!stopSound;
+  localStorage.setItem(soundKey,enabled?'on':'off');
+  setSound(enabled);
+};
+window.addEventListener('pageshow',event=>{if(event.persisted&&location.hash==='#forest')restoreSound();});
 window.addEventListener('pagehide',()=>setSound(false));
 $('openForest').onclick=()=>{
   location.hash='forest';
-  setSound(true);
+  restoreSound();
 };
 function backToGarden(){
   location.hash='growth';
@@ -1032,7 +1058,9 @@ function renderWeeklyHistory(){
     const week=weeks[slot];
     selectedWeek=week.week_start;
     Array.from(list.children).forEach((button,i)=>button.setAttribute('aria-pressed',String(i===slot)));
-    treeScene.innerHTML=treeArt(weeks.slice(0,slot+1),index);
+    // Inspecting a week on the current tree should only move the highlight.
+    const visibleWeeks=index===latest?weeks:weeks.slice(0,slot+1);
+    treeScene.innerHTML=treeArt(visibleWeeks,index);
     treeScene.querySelector(`.crown[data-week="${slot}"]`)?.classList.add('highlight');
     $('treeDate').textContent=dates.formatRange(new Date(selectedWeek),new Date(dateAfter(selectedWeek,6)));
     const stats=$('treeStats');
@@ -1074,7 +1102,9 @@ function renderProgress(){
 }
 async function refreshExp(){
   progressLoading=true;$('retryBadges').disabled=true;
-  try{progress=await api('levels');}catch{progress=null;}
+  try{
+    progress=await api('levels');
+  }catch{progress=null;}
   finally{progressLoading=false;$('retryBadges').disabled=false;}
   if(progress?.new_badges?.length)enqueueBadges(progress.new_badges);
   renderProgress();
@@ -1113,9 +1143,11 @@ $('taskDeadline').addEventListener('input',()=>{$('taskDeadlineTime').disabled=!
 function showView(){
   const views=[...document.querySelectorAll('.view')];
   const current=location.hash==='#forest'?$('forest'):demoMode?$('growth'):views.find(view=>'#'+view.id===location.hash)??(location.hash==='#schedule'?$('reminders'):views[0]);
+  const previousView=views.find(view=>!view.hidden)?.id;
   views.forEach(view=>view.hidden=view!==current);
   $('weekDialog').close();
   if(current.id==='forest'){
+    restoreSound();
     renderForest(forestWeeks(progress?.weekly_levels??[]));
     $('meadow').scrollTop=0;
     $('backForest').focus();
@@ -1135,6 +1167,11 @@ function showView(){
     if(a.hash==='#'+current.id)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');
   });
   if(current.id==='growth'){
+    if(previousView!=='forest'){
+      treeIndex=null;
+      selectedWeek='';
+      renderWeeklyHistory();
+    }
     if(!starting)refreshExp();
   }
   if(current.id==='reminders')selectReminderTab(location.hash==='#schedule'?'schedule':'reminder');
@@ -1228,14 +1265,15 @@ function paintPushSetting(){
   icon($('notify').firstElementChild,device?'bellOff':'bell');
   $('notifyLabel').textContent=t(device?'disablePush':'enable');
 }
-async function syncDevice(subscription){
-  const saved=await api('push/devices','POST',{subscription,lang});
-  device=subscription;paintPushSetting();
+async function syncDevice(subscription,restoreOnly=false){
+  const saved=await api('push/devices','POST',{subscription,lang,restoreOnly});
+  device=saved.active===false?null:subscription;
+  paintPushSetting();
   if(saved.new_badges?.length)await reward({...saved,exp_delta:0,level_up:null},'earned');
 }
 $('languageToggle').onclick=async()=>{
   toggleLanguage();$('status').textContent='';paint();
-  if(device)try{await syncDevice(device);}catch{$('status').textContent=t('pushFailed');}
+  if(device)try{await syncDevice(device,sampleMode);}catch{$('status').textContent=t('pushFailed');}
 };
 const statusNotice=$('status');
 let statusTimer;
@@ -1284,7 +1322,7 @@ paint();
 showView();
 // Establish the guest cookie before parallel requests can create separate guests.
 if(!demoMode)try{
-  account=await api('auth/session');showAccount();
+  account=sampleMode?await api('auth/demo','POST'):await api('auth/session');showAccount();
   const [schedule,reminders,missions]=await Promise.allSettled([api('courses'),api('reminders'),api('tasks')]);
   if(schedule.status==='fulfilled'){courses=schedule.value;coursesLoaded=true;}
   if(reminders.status==='fulfilled'){rows=reminders.value;loaded=true;}
@@ -1300,8 +1338,20 @@ if(demoMode||account)refreshExp();
 if(account)poll();
 if(account&&pushRegistration){
   try{const registration=await pushRegistration;
-    device=await registration?.pushManager?.getSubscription();
-    if(device){paintPushSetting();await syncDevice(device);}
+    const subscription=await registration?.pushManager?.getSubscription();
+    if(subscription)await syncDevice(subscription,sampleMode);
   }catch{$('status').textContent=t('pushFailed');}
 }
 $('notify').disabled=!account;
+const introKey='miteoko-push-intro';
+const firstVisit=!localStorage.getItem(introKey)&&
+  (!('Notification' in window)||Notification.permission==='default');
+if(account&&!device&&(sampleMode||firstVisit)&&!document.querySelector('dialog[open]')){
+  const intro=$('pushIntro');
+  $('enablePush').onclick=()=>{intro.close();if(!device)$('notify').click();};
+  $('dismissPush').onclick=()=>intro.close();
+  intro.showModal();
+  if(!sampleMode)localStorage.setItem(introKey,'seen');
+  const timer=setTimeout(()=>intro.close(),15000);
+  intro.addEventListener('close',()=>clearTimeout(timer),{once:true});
+}

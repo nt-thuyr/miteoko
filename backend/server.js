@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 import { openStore, dispatchDue, saveReminder, saveCourse, deleteCourse, importCourses, readCourseWeeks, InputError } from './store.js';
 import { currentUser, withUser } from './user-context.js';
-import { resolveIdentity, authStatus, startGoogle, completeGoogle, logout } from './auth.js';
+import { demoIdentity, logoutDemo, resolveIdentity, authStatus, startGoogle, completeGoogle, logout } from './auth.js';
 import { pushKey, registerDevice, deliverPush } from './push.js';
 
 async function readBody(req,limit=8192) {
@@ -54,7 +54,8 @@ export function createRequestHandler(db, { auth = false } = {}) {
     'sw.js':'text/javascript','ui.js':'text/javascript','theme.js':'text/javascript','celebration.js':'text/javascript','notification-text.js':'text/javascript',
     'course-calendar.js':'text/javascript','timetable-import.js':'text/javascript',
     'forest.mp3':'audio/mpeg','leaves.svg':'image/svg+xml',
-    'manifest.webmanifest':'application/manifest+json','meadow.svg':'image/svg+xml','logo.svg':'image/svg+xml','icon-192.png':'image/png','icon-512.png':'image/png'
+    'manifest.webmanifest':'application/manifest+json','meadow.svg':'image/svg+xml','logo.svg':'image/svg+xml','icon-192.png':'image/png','icon-512.png':'image/png',
+    'pwa-192.png':'image/png','pwa-512.png':'image/png'
   })) assets.set('/'+name,[name,type]);
   for(const weight of ['Regular','SemiBold']){
     const file='fonts/ChakraPetch-'+weight+'.ttf';
@@ -81,7 +82,18 @@ export function createRequestHandler(db, { auth = false } = {}) {
         return res.end(readFileSync(new URL('../frontend/'+file,import.meta.url)));
       }
       if(url.pathname==='/api/dev/levels')return await serveDemo(req,res);
-      const identity = auth ? await resolveIdentity(db, req, res) : {userId:1,guestId:1,authenticated:false};
+      const demo=auth&&req.headers['x-miteoko-demo']==='1';
+      const createDemo=demo&&url.pathname==='/api/auth/demo'&&req.method==='POST';
+      const identity = demo ? await demoIdentity(db,req,res,createDemo) : auth ? await resolveIdentity(db, req, res) : {userId:1,guestId:1,authenticated:false};
+      if(!identity)return send(401,{error:'Session expired'});
+      if(createDemo)return send(200,await authStatus(db,identity));
+      if(demo&&url.pathname.startsWith('/api/auth/')){
+        if(url.pathname==='/api/auth/logout'&&req.method==='POST'){
+          await logoutDemo(db,req,res);
+          return send(200,{ok:true});
+        }
+        return send(404,{error:'Unknown route'});
+      }
       if (url.pathname === '/api/auth/session' && req.method === 'GET') return send(200,await authStatus(db,identity));
       if (auth && url.pathname === '/api/auth/google' && req.method === 'GET') {
         const result = await startGoogle(db,req,identity);
@@ -106,6 +118,14 @@ export function createRequestHandler(db, { auth = false } = {}) {
         for await(const chunk of req){raw+=chunk;if(raw.length>8192)return send(413,{error:'Too large'});}
         let data;
         try{data=JSON.parse(raw);}catch{throw new InputError('Invalid JSON');}
+        // A new demo session must opt in even if the browser kept its subscription.
+        if(demo&&data?.restoreOnly){
+          const endpoint=data.subscription?.endpoint;
+          if(typeof endpoint!=='string')return send(400,{error:'Invalid subscription'});
+          const result=await db.prepare('UPDATE push_devices SET lang=? WHERE endpoint=? AND user_id=?')
+            .run(data.lang==='ja'?'ja':'vi',endpoint,currentUser());
+          return send(200,{ok:true,active:result.changes>0});
+        }
         const {newlyEarned}=await db.transaction(async tx=>{
           await registerDevice(tx,data);
           return evaluateBadges(tx);

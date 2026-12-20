@@ -33,7 +33,7 @@
   <section class="home-level" aria-label="EXP"><div class="home-level-top"><div><span class="eyebrow" data-t="yourProgress">Tiến độ của bạn</span><strong id="homeLevel">Lv 1</strong></div><span id="homeExp">0 EXP</span></div><progress id="homeLevelBar" max="100" value="0"></progress><a href="#growth" data-t="seeAchievements">Xem thành tựu</a></section>
   <div class="home-grid">
     <section class="panel home-today"><div class="section-head"><h2 data-t="today">Hôm nay</h2><a class="text-link" href="#reminders" data-t="seeAll">Xem tất cả</a></div><div id="todayReminders"></div></section>
-    <section class="panel home-priority"><div class="section-head"><h2 data-t="priority">Cần chú ý</h2><a class="text-link" href="#missions" data-t="seeTasks">Nhiệm vụ</a></div><div id="homeDeadlines"></div><div id="homeTasks"></div></section>
+    <section class="panel home-priority"><div class="section-head"><h2 data-t="priority">Cần chú ý</h2><a class="text-link" href="#missions" data-t="seeTasks">Nhiệm vụ</a></div><div id="homeTasks"></div></section>
   </div>
 </section>
 <section id="reminders" class="view" hidden>
@@ -160,6 +160,14 @@
 </dialog>
 <dialog id="levelUpDialog" aria-labelledby="levelUpTitle" aria-describedby="levelReward"><div class="level-celebration" aria-hidden="true"><div class="disco-ball"></div></div><h2 id="levelUpTitle" data-t="levelUp"></h2><p id="newLevel"></p><p id="levelReward"></p><button id="continuePlay" class="save" data-t="continuePlay" autofocus></button></dialog>
 <dialog id="badgeRewardDialog" aria-labelledby="badgeRewardTitle" aria-describedby="badgeRewardName badgeRewardDescription"><div id="badgeRewardArt" class="badge-reward-art" aria-hidden="true"></div><h2 id="badgeRewardTitle" data-t="badgeUnlocked">Huy hiệu mới</h2><p id="badgeRewardName"></p><p id="badgeRewardDescription"></p><button id="continueBadge" class="save" type="button" data-t="continuePlay" autofocus>Tiếp tục</button></dialog>
+<dialog id="pushIntro" aria-labelledby="pushTitle" aria-describedby="pushDescription">
+  <h2 tabindex="-1" autofocus id="pushTitle" data-t="pushRequest"></h2>
+  <p id="pushDescription" data-t="pushReason"></p>
+  <div class="form-actions">
+    <button type="button" id="dismissPush" class="secondary" data-t="pushDecline"></button>
+    <button type="button" id="enablePush" class="save" data-t="pushAllow"></button>
+  </div>
+</dialog>
 <dialog id="guide" aria-labelledby="guideTitle"><div class="section-head"><h2 id="guideTitle"></h2><button class="icon" id="closeGuide" data-icon="close" data-label="close"></button></div><div id="steps"></div></dialog>
 <dialog id="actionDialog" aria-labelledby="actionTitle" aria-describedby="actionMessage">
 <form method="dialog"><h2 id="actionTitle"></h2><p id="actionMessage"></p>

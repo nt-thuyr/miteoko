@@ -68,7 +68,11 @@ const species=[
   ['#476332','#54803a','#82b440','#b6d94a','#edf380'],
   ['#a45570','#ce7193','#ef97b1','#ffc5d4','#fff1e9'],
   ['#96512c','#c96931','#ec9037','#ffb957','#ffe599'],
-  ['#255941','#357855','#57a365','#88cb70','#d0eb89']
+  ['#255941','#357855','#57a365','#88cb70','#d0eb89'],
+  ['#7c3943','#ac4341','#df6047','#ff9860','#ffe498'],
+  ['#52467e','#735ba1','#9980c2','#cab0ee','#f7e5ff'],
+  ['#946127','#c48b26','#e9b435','#ffdc65','#fff4ac'],
+  ['#20584e','#317865','#51a887','#85d5a2','#dcf7b3']
 ];
 
 const boughs=[[1.15,-12],[1.14,12],[1.13,-14],[1.08,9]];
@@ -101,7 +105,11 @@ function canopy(kind,i){
     '<path fill="#fff7b4" d="M-10 1Q-8-11 1-10Q0 0-10 1M-6 6Q2-4 9 3Q6 10-6 6"/>',
     '<path fill="#fff6ef" d="M0-4C-10-16 8-18 3-5C13-14 18 1 5 1C19 7 4 16 2 5C-3 18-15 8-5 2C-19 2-12-11 0-4"/><circle r="3.7" fill="#ffb949"/>',
     '<circle r="9" fill="#c34a22"/><circle cy="-2" r="8" fill="#ff742e"/><circle cx="-3" cy="-5" r="3" fill="#ffdb88"/><path fill="#678439" d="M0-9q3-11 13-7Q10-7 0-9"/>',
-    '<path fill="#324c3c" d="M0 0Q-19-3-16-15Q-6-16 0-5Q5-19 16-16Q13-4 0 0"/><circle cy="8" r="9" fill="#563680"/><circle cx="-7" cy="-3" r="8" fill="#8961bf"/><circle cx="7" r="8" fill="#70489e"/><path stroke="#e8c8ff" stroke-width="3" stroke-linecap="round" d="M-10-6l2-1M4-3h2"/>'
+    '<path fill="#324c3c" d="M0 0Q-19-3-16-15Q-6-16 0-5Q5-19 16-16Q13-4 0 0"/><circle cy="8" r="9" fill="#563680"/><circle cx="-7" cy="-3" r="8" fill="#8961bf"/><circle cx="7" r="8" fill="#70489e"/><path stroke="#e8c8ff" stroke-width="3" stroke-linecap="round" d="M-10-6l2-1M4-3h2"/>',
+    '<path fill="#ffe092" d="M0-14 4-5 12-8 9 0 14 3 3 8 0 14-2 8-14 3-9 0-12-8-4-5Z"/>',
+    '<g fill="#f7dcff" stroke="#ab79cf"><circle cy="-6" r="6"/><circle cx="-6" r="6"/><circle cx="6" r="6"/><circle cy="7" r="5"/></g><circle fill="#ffc459" r="3"/>',
+    '<path fill="#a06324" d="M-7-3Q-10 8 0 12Q10 8 7-3Z"/><path fill="#633f2a" d="M-10-2Q-9-11 0-10L3-15 5-14 4-9Q10-8 10-2Z"/>',
+    '<path d="M-8 3Q-4-10 3-11L9 1" fill="none" stroke="#365c36" stroke-width="2"/><circle cx="-8" cy="6" r="7" fill="#be2343"/><circle cx="8" cy="4" r="7" fill="#f14652"/><path stroke="#ffd6c6" stroke-width="3" stroke-linecap="round" d="M-11 4l1-1M5 2l1-1"/>'
   ][kind];
   const accents=spray.slice(0,3).map(([x,y],j)=>
     `<g transform="translate(${x-5} ${y+9}) rotate(${i*27-j*42}) scale(${j===0?1:.73})">${detail}</g>`).join('');
@@ -152,7 +160,7 @@ export function treeArt(weeks,index){
     if(points<branchExp)return '';
     const {slot,x,y}=layout[i];
     const [size,angle]=boughs[slot];
-    const [sx,sy,width,height,tilt]=habits[Math.floor(kind/2)][slot];
+    const [sx,sy,width,height,tilt]=habits[Math.floor(kind/2)%habits.length][slot];
     let center=x;
     if(count===1 || (count===3 && slot>=2))center=300;
     const level=count===2?y:y+sy;

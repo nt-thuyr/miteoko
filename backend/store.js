@@ -180,7 +180,7 @@ export async function saveCourse(db, id, body, minute=currentMinute()) {
 }
 
 // Keep writes inside the caller's transaction and bound SQLite bind parameters.
-async function insertRows(tx,sql,rows){
+export async function insertRows(tx,sql,rows){
   for(let i=0;i<rows.length;i+=100){
     const chunk=rows.slice(i,i+100);
     const placeholders='('+chunk[0].map(()=>'?').join(',')+')';

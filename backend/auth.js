@@ -1,3 +1,5 @@
+import {withUser} from './user-context.js';
+import {seedDemo} from './demo-account.js';
 import { createHash, randomBytes } from 'node:crypto';
 
 const hash = value => createHash('sha256').update(value).digest('hex');
@@ -94,4 +96,34 @@ export async function logout(db, req, res) {
   const old = cookies(req).miteoko_auth;
   if (old) await db.prepare('DELETE FROM auth_sessions WHERE token_hash=?').run(hash(old));
   res.setHeader('Set-Cookie', cookieValue('miteoko_auth', '', 0, originFor(req).startsWith('https:')));
+}
+
+// Domain-separate demo tokens from ordinary guest and Google cookies.
+export async function demoIdentity(db,req,res,create){
+  const raw=cookies(req).miteoko_demo;
+  const key=raw&&hash('demo:'+raw);
+  const existing=key&&await db.prepare("SELECT user_id FROM auth_sessions WHERE token_hash=? AND kind='guest' AND expires_at>?").get(key,Date.now());
+  if(existing)return {userId:existing.user_id,authenticated:true};
+  if(!create)return null;
+  const value=token();
+  const userId=await db.transaction(async tx=>{
+    const result=await tx.prepare('INSERT INTO users(name) VALUES (?)').run('Minh Anh');
+    const id=Number(result.lastInsertRowid);
+    await withUser(id,()=>seedDemo(tx));
+    await tx.prepare("INSERT INTO auth_sessions(token_hash,user_id,expires_at,kind) VALUES(?,?,?,'guest')")
+      .run(hash('demo:'+value),id,Date.now()+lifetime);
+    return id;
+  });
+  res.setHeader('Set-Cookie',cookieValue('miteoko_demo',value,lifetime/1000,originFor(req).startsWith('https:')));
+  return {userId,authenticated:true};
+}
+
+export async function logoutDemo(db,req,res){
+  const raw=cookies(req).miteoko_demo;
+  if(raw)await db.transaction(async tx=>{
+    const key=hash('demo:'+raw);
+    await tx.prepare('DELETE FROM push_devices WHERE user_id IN (SELECT user_id FROM auth_sessions WHERE token_hash=?)').run(key);
+    await tx.prepare('DELETE FROM auth_sessions WHERE token_hash=?').run(key);
+  });
+  res.setHeader('Set-Cookie',cookieValue('miteoko_demo','',0,originFor(req).startsWith('https:')));
 }
