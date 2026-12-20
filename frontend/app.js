@@ -1192,7 +1192,10 @@ async function growthPNG({level,total_exp,badges,weekly_levels}){
   ctx.beginPath();ctx.moveTo(0,horizon);ctx.quadraticCurveTo(540,horizon-100,1080,horizon);
   ctx.lineTo(1080,1090);ctx.lineTo(0,1090);ctx.closePath();ctx.clip();
   ctx.fillStyle='#b6dc55';ctx.fillRect(0,300,1080,790);
-  ctx.fillStyle=ctx.createPattern(grass,'repeat');ctx.fillRect(0,300,1080,790);
+  // WebKit blocks PNG export after createPattern() with an SVG. Tile it directly.
+  for(let y=Math.floor((horizon-50)/grass.naturalHeight)*grass.naturalHeight;y<1040;y+=grass.naturalHeight){
+    for(let x=0;x<canvas.width;x+=grass.naturalWidth)ctx.drawImage(grass,x,y);
+  }
   ctx.restore();
   ctx.drawImage(forestImage,0,350);
   ctx.fillStyle='#fffcf6';ctx.fillRect(0,1040,1080,310);
