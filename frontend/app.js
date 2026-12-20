@@ -1,4 +1,4 @@
-import {lang,setLanguage,toggleLanguage,paintLanguageToggle,t,day,icon,element} from './ui.js';
+import {appleMobile,standalone,bindInstall,installSteps,lang,setLanguage,toggleLanguage,paintLanguageToggle,t,day,icon,element} from './ui.js';
 import {subject,notificationText} from './notification-text.js';
 import {bindTheme} from './theme.js';
 import {playFireworks} from './celebration.js';
@@ -13,7 +13,7 @@ let use12Hours=localStorage.getItem('miteoko-hour-format')==='12';
 let tasks=[],taskEditing=null,progress=null;
 let progressLoading=true;
 let courseDeleting=null,courseEditing=null,courseVersion=null,coursesLoaded=false,courseBusy=false,reminderBusy=false;
-let courses=[],rows=[],items=[],editing=null,promptInstall,device,reminderPollOk=true,loaded=false;
+let courses=[],rows=[],items=[],editing=null,device,reminderPollOk=true,loaded=false;
 let account=null,starting=true,tasksLoaded=false;
 function showAccount(){
   const authenticated=Boolean(account?.authenticated);
@@ -51,7 +51,10 @@ const pushRegistration=!demoMode&&'serviceWorker' in navigator
       return registration.active?registration:null;
     }).catch(()=>null)
   : null;
-let installed=matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+const installation=bindInstall($('install'));
+const supportsPush=(!appleMobile||standalone)&&pushRegistration&&
+  'Notification' in window&&'PushManager' in window&&typeof Notification.requestPermission==='function';
+let pushReady=false;
 const api=async(path,method='GET',body)=>{
   if(demoMode){
     if(method!=='GET'||path!=='levels')throw new Error(t('sampleGarden'));
@@ -723,7 +726,9 @@ function paint(){
   $('hourFormatValue').textContent=use12Hours?'12h':'24h';
   showAccount();
   paintPushSetting();
-  $('install').hidden=Boolean(installed);
+  $('install').hidden=installation.installed;
+  if(appleMobile)$('install').lastElementChild.textContent=t('homeTitle');
+  $('notify').hidden=!pushReady;
   list();taskList();timetable();setCourseBusy(courseBusy);
   renderProgress();
   if(activeRewardBadge)paintBadgeReward();
@@ -1249,51 +1254,15 @@ function closeAccountMenu(){
 }
 $('help').onclick=()=>{
   closeAccountMenu();
-  guide('guide',['purpose','installGuide','android','pushHelp','usage','editHelp','checkHelp']);
+  guide('guide',['purpose',...installation.installed?[]:installSteps,...pushReady?['pushHelp']:[],'usage','editHelp','checkHelp']);
 };
 for(const button of document.querySelectorAll('.exp-help'))
   button.onclick=()=>guide('expRules',['ruleOnTime','ruleLate','ruleCheck','ruleUndo','ruleLevel']);
 $('closeGuide').onclick=()=>$('guide').close();
-const installIntro=$('installIntro');
-const installKey='miteoko-install-intro';
 const lastHintKey='miteoko-last-hint';
 function markHint(){
   localStorage.setItem(lastHintKey,String(Date.now()));
 }
-function showInstall(){
-  if(installed)return;
-  $('confirmInstall').hidden=!promptInstall;
-  installIntro.showModal();
-  localStorage.setItem(installKey,'seen');
-  markHint();
-}
-window.addEventListener('beforeinstallprompt',event=>{
-  event.preventDefault();
-  promptInstall=event;
-  $('confirmInstall').hidden=false;
-});
-window.addEventListener('appinstalled',()=>{
-  installed=true;
-  promptInstall=null;
-  installIntro.close();
-  $('installHint')?.remove();
-  paint();
-});
-$('install').onclick=()=>{closeAccountMenu();showInstall();};
-$('dismissInstall').onclick=()=>installIntro.close();
-$('confirmInstall').onclick=async()=>{
-  const prompt=promptInstall;
-  if(!prompt)return;
-  promptInstall=null;
-  $('confirmInstall').hidden=true;
-  try{
-    await prompt.prompt();
-    await prompt.userChoice;
-    installIntro.close();
-  }catch{
-    // Keep the manual instructions available if the native prompt fails.
-  }
-};
 function paintPushSetting(){
   icon($('notify').firstElementChild,device?'bellOff':'bell');
   $('notifyLabel').textContent=t(device?'disablePush':'enable');
@@ -1319,7 +1288,8 @@ $('notify').onclick=async()=>{
   markHint();
   $('pushHint')?.remove();
   const disabling=Boolean(device);
-  if(!pushRegistration||!('PushManager' in window)||!('Notification' in window)){guide('enable',['installGuide','android','pushHelp']);return;}
+  if(!pushReady)return;
+  if(!device&&Notification.permission==='denied'){guide('enable',['denied']);return;}
   $('notify').disabled=true;
   try{
     if(disabling){
@@ -1371,18 +1341,18 @@ timetable();taskList();list();
 if(new URL(location.href).searchParams.get('auth')==='error'){$('status').textContent=t('googleError');history.replaceState(null,'',location.pathname+location.hash);}
 if(demoMode||account)refreshExp();
 if(account)poll();
-if(account&&pushRegistration){
+if(account&&supportsPush){
   try{const registration=await pushRegistration;
     const subscription=await registration?.pushManager?.getSubscription();
     if(subscription)await syncDevice(subscription,sampleMode);
+    pushReady=Boolean(registration?.pushManager);
   }catch{$('status').textContent=t('pushFailed');}
 }
-$('notify').disabled=!account;
-const introKey='miteoko-push-intro';
-const firstVisit=!localStorage.getItem(introKey)&&
-  (!('Notification' in window)||Notification.permission==='default');
+$('notify').hidden=$('notify').disabled=!pushReady;
+const introKey=appleMobile?'miteoko-home-push-intro':'miteoko-push-intro';
 function showPushIntro(){
-  if(!account||device||!(sampleMode||firstVisit)||document.querySelector('dialog[open]'))return;
+  if(!pushReady||device||Notification.permission==='denied'||document.querySelector('dialog[open]'))return;
+  if(!sampleMode&&(localStorage.getItem(introKey)||Notification.permission!=='default'))return;
   const intro=$('pushIntro');
   $('enablePush').onclick=()=>{intro.close();if(!device)$('notify').click();};
   $('dismissPush').onclick=()=>intro.close();
@@ -1392,17 +1362,14 @@ function showPushIntro(){
   const timer=setTimeout(()=>intro.close(),15000);
   intro.addEventListener('close',()=>clearTimeout(timer),{once:true});
 }
-if(account&&!installed&&!localStorage.getItem(installKey)&&!document.querySelector('dialog[open]')){
-  installIntro.addEventListener('close',showPushIntro,{once:true});
-  showInstall();
-}else showPushIntro();
+showPushIntro();
 
 // Alternate eligible reminders, with one shared cooldown across visits.
 function remindSetup(){
   if(document.hidden||statusNotice.textContent||document.querySelector('dialog[open], #accountMenu[open]'))return;
   if(Date.now()-Number(localStorage.getItem(lastHintKey))<24*60*60*1000)return;
-  const canInstall=!installed&&promptInstall;
-  const canNotify=!device&&!$('notify').disabled&&pushRegistration&&'PushManager' in window&&'Notification' in window;
+  const canInstall=installation.available;
+  const canNotify=pushReady&&!device&&!$('notify').disabled&&Notification.permission!=='denied';
   if(!canNotify&&!canInstall)return;
   const install=canInstall&&(!canNotify||localStorage.getItem('miteoko-last-hint-type')!=='install');
   const type=install?'install':'push';
@@ -1410,7 +1377,7 @@ function remindSetup(){
   button.id=type+'Hint';
   button.onclick=()=>{
     statusNotice.replaceChildren();
-    if(install)showInstall();
+    if(install)installation.show();
     else if(Notification.permission==='denied')guide('enable',['denied']);
     else if(!device)$('notify').click();
   };

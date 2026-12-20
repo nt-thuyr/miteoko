@@ -117,7 +117,7 @@ const copy={
   courseTooLarge:['Dữ liệu quá dài (413). Rút ngắn tên môn học rồi thử lại.','データが大きすぎます（413）。科目名を短くして再試行してください。'],
 
   dark:['Chế độ tối','ダークモード'],light:['Chế độ sáng','ライトモード'],
-  purpose:['MiteOko giúp bạn xây dựng thói quen kiểm tra các kênh thông tin liên lạc. Cài ứng dụng lên màn hình chính và bật thông báo theo hướng dẫn bên dưới để nhận lời nhắc của bạn.','MiteOkoは、連絡用のチャンネルを確認する習慣づくりをサポートします。以下の手順でアプリをホーム画面に追加し、通知をオンにすると、設定したリマインダーが届きます。'],
+  purpose:['MiteOko giúp bạn theo dõi lịch học, lịch nhắc và nhiệm vụ.','MiteOkoで時間割、リマインダー、タスクを管理できます。'],
   heading:['Lịch nhắc','リマインダー'], next:['Lần nhắc tiếp theo','次のリマインダー'],saved:['Lịch đã thiết lập','設定した予定'],
   inbox:['Thông báo','お知らせ'],add:['Thêm lịch','予定を追加'],edit:['Sửa lịch','予定を編集'],remove:['Xóa lịch','予定を削除'],
   guide:['Hướng dẫn','使い方'],install:['Cài MiteOko','MiteOkoをインストール'],installSub:['Thêm ứng dụng vào màn hình chính.','ホーム画面に追加できます。'],
@@ -127,16 +127,22 @@ const copy={
   noNext:['Chưa đặt giờ','未設定'],nextHint:['Chọn dấu + để đặt giờ kiểm tra Teams và Slack.','＋からTeamsやSlackの確認時刻を設定しましょう。'],
   noList:['Các lịch bạn lưu sẽ xuất hiện ở đây.','保存した予定がここに表示されます。'],noInbox:['Lời nhắc sẽ xuất hiện khi đến giờ.','設定した時刻になると、ここに通知が届きます。'],
   dayError:['Chọn ít nhất một ngày.','曜日を1つ以上選んでください。'],failed:['Không tải được dữ liệu. Hãy thử lại.','読み込みに失敗しました。もう一度お試しください。'],
-  deleted:['Xóa lịch này?','この予定を削除しますか？'],installGuide:['iPhone: mở bằng Safari, chọn Chia sẻ rồi Thêm vào màn hình chính.','iPhone：Safariの共有メニューで「ホーム画面に追加」を選びます。'],
+  deleted:['Xóa lịch này?','この予定を削除しますか？'],
+  homeTitle:['Thêm MiteOko vào màn hình chính','MiteOkoをホーム画面に追加'],
+  shareStep:['Trong Safari, nhấn nút Chia sẻ.','Safariで共有ボタンをタップします。'],
+  homeStep:['Chọn “Thêm vào MH chính” trong menu Chia sẻ.','共有メニューで「ホーム画面に追加」を選びます。'],
+  openStep:['Bật “Mở dưới dạng ứng dụng web” nếu có, rồi nhấn “Thêm”. Mở MiteOko từ màn hình chính để bật thông báo.','「Webアプリとして開く」があればオンにし、「追加」をタップします。ホーム画面からMiteOkoを開いて通知をオンにできます。'],
+  installBenefit:['Mở nhanh MiteOko ngay từ thiết bị của bạn.','端末からMiteOkoをすぐに開けます。'],
+  understood:['Đã hiểu','わかりました'],
   desktopInstall:['Máy tính: chọn biểu tượng cài đặt trên thanh địa chỉ nếu có.','パソコン：アドレスバーにインストールアイコンがあれば選択します。'],
   pushNudge:['Bật thông báo để nhận lời nhắc đúng giờ','通知をオンにして時間どおりにリマインダーを受け取る'],
   installNudge:['Cài MiteOko để mở nhanh từ màn hình chính','MiteOkoをインストールしてホーム画面から開く'],
   android:['Android: mở menu trình duyệt, chọn Cài đặt ứng dụng hoặc Thêm vào màn hình chính.','Android：ブラウザのメニューで「アプリをインストール」または「ホーム画面に追加」を選びます。'],
   pushRequest:['MiteOko muốn gửi thông báo cho bạn','MiteOkoは通知を送信します。よろしいですか？'],
-  pushReason:['Giúp bạn không bỏ lỡ deadline và thông báo quan trọng','TeamsとSlackの確認をお知らせします。'],
-  pushDecline:['Không cho phép','許可しない'],
-  pushAllow:['Cho phép','許可'],
-  pushHelp:['Trong menu tài khoản, chọn Bật thông báo đẩy và cấp quyền. Trên iPhone cần iOS 16.4 trở lên và mở app từ màn hình chính.','アカウントメニューからプッシュ通知をオンにしてください。iPhoneではiOS 16.4以降でホーム画面から開いてください。'],
+  pushReason:['Nhận lời nhắc đúng giờ để không bỏ lỡ lịch học và nhiệm vụ.','授業やタスクの時間に合わせてお知らせします。'],
+  pushDecline:['Để sau','あとで'],
+  pushAllow:['Bật thông báo','通知をオンにする'],
+  pushHelp:['Trong menu tài khoản, chọn Bật thông báo đẩy và cấp quyền.','アカウントメニューからプッシュ通知をオンにしてください。'],
   disablePush:['Tắt thông báo đẩy','プッシュ通知をオフにする'],
   pushDisabled:['Đã tắt thông báo đẩy','プッシュ通知をオフにしました'],
   pushDisableFailed:['Chưa tắt được thông báo đẩy. Hãy thử lại.','プッシュ通知をオフにできませんでした。もう一度お試しください。'],
@@ -186,3 +192,81 @@ export function icon(node,name,label){
   if(label){node.title=label;node.setAttribute('aria-label',label);}
 }
 export function element(tag,text=''){const node=document.createElement(tag);node.textContent=text;return node;}
+
+export const appleMobile=/iPhone|iPad|iPod/.test(navigator.userAgent)||
+  (navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+export const standalone=Boolean(navigator.standalone||matchMedia('(display-mode: standalone)').matches);
+export const installSteps=appleMobile?['shareStep','homeStep','openStep']:
+  [/Android/i.test(navigator.userAgent)?'android':'desktopInstall'];
+
+export function bindInstall(trigger,onAvailable=()=>{}){
+  const dialog=element('dialog');
+  dialog.setAttribute('aria-labelledby','installTitle');
+  const title=element('h2');
+  title.id='installTitle';
+  const body=element('div');
+  const actions=element('div');
+  actions.className='form-actions';
+  const dismiss=element('button'),confirm=element('button');
+  dismiss.className='secondary';
+  confirm.className='save';
+  actions.append(dismiss,confirm);
+  dialog.append(title,body,actions);
+  document.body.append(dialog);
+  let prompt=null,installed=standalone;
+  const key='miteoko-install-intro';
+  function render(){
+    title.textContent=t(appleMobile?'homeTitle':'install');
+    body.replaceChildren();
+    if(prompt)body.append(element('p',t('installBenefit')));
+    else installSteps.forEach((key,i)=>{
+      const row=element('div');
+      row.className='step';
+      const text=element('p',t(key));
+      if(appleMobile&&i<2){
+        const icon=element('span');
+        icon.setAttribute('aria-hidden','true');
+        const path=i===0?'M12 15V2m-4 4 4-4 4 4M7 9H4v13h16V9h-3':'M3 3h18v18H3zM7 12h10m-5-5v10';
+        icon.innerHTML='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" style="vertical-align:middle;margin-right:6px"><path d="'+path+'"/></svg>';
+        text.prepend(icon);
+      }
+      row.append(element('b',String(i+1)),text);
+      body.append(row);
+    });
+    dismiss.textContent=t(prompt||appleMobile?'pushDecline':'close');
+    confirm.hidden=!prompt&&!appleMobile;
+    confirm.textContent=t(prompt?'install':'understood');
+  }
+  function show(){
+    if(installed)return;
+    render();
+    dialog.showModal();
+    localStorage.setItem(key,'seen');
+    localStorage.setItem('miteoko-last-hint',String(Date.now()));
+  }
+  dismiss.onclick=()=>dialog.close();
+  confirm.onclick=async()=>{
+    const event=prompt;
+    prompt=null;
+    dialog.close();
+    if(event)try{await event.prompt();}catch{show();}
+  };
+  trigger.onclick=()=>{document.getElementById('accountMenu')?.removeAttribute('open');show();};
+  window.addEventListener('beforeinstallprompt',event=>{
+    event.preventDefault();
+    if(installed||appleMobile)return;
+    prompt=event;
+    if(dialog.open)render();
+    else onAvailable();
+  });
+  window.addEventListener('appinstalled',()=>{
+    installed=true;
+    prompt=null;
+    dialog.close();
+    trigger.hidden=true;
+    document.getElementById('landingInstall')?.setAttribute('hidden','');
+    document.getElementById('installHint')?.remove();
+  });
+  return {show,get installed(){return installed;},get available(){return Boolean(prompt);},
+    suggest(){if(!localStorage.getItem(key)&&(appleMobile||prompt))show();}};
+}
