@@ -118,9 +118,11 @@
 <label><span data-t="note"></span><textarea id="taskNote" maxlength="4000"></textarea></label>
 <p id="taskError" role="alert"></p><button id="saveTask" class="save" data-t="saveTask"></button></form></dialog>
 <dialog id="importDialog" aria-labelledby="importTitle">
+  <div id="importScroll" tabindex="0" role="region" aria-labelledby="importTitle">
+  <div id="importContent">
   <form id="importForm">
     <div class="section-head"><h2 id="importTitle" data-t="importCourses">Nhập từ QLĐT</h2><button id="closeImport" class="icon" type="button" data-icon="close" data-label="close"></button></div>
-    <label><span data-t="importPaste">Dán thời khóa biểu từ mục Chi tiết</span><textarea id="importText" rows="5" maxlength="250000" spellcheck="false" autocomplete="off" required></textarea></label>
+    <label><span data-t="importPaste">Dán thời khóa biểu từ mục Chi tiết</span><span class="paste-area"><textarea id="importText" rows="5" maxlength="250000" spellcheck="false" autocomplete="off" required></textarea></span></label>
     <div class="form-grid import-anchor">
       <label><span data-t="importWeek">Tuần học</span><input id="importWeek" type="number" min="1" max="52" value="1" required></label>
       <label><span data-t="importMonday">Ngày thứ Hai của tuần đó</span><input id="importMonday" type="date" required></label>
@@ -133,6 +135,8 @@
     <details id="importSkipped" hidden><summary data-t="importSkipped">Xem dòng bị bỏ qua</summary><ul id="importSkippedRows"></ul></details>
     <div id="importRows"></div>
     <button id="saveImport" class="save" type="button" data-t="importSave">Lưu lịch đã chọn</button>
+  </div>
+  </div>
   </div>
 </dialog>
 <dialog id="shareDialog" aria-labelledby="shareTitle">

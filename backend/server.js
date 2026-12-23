@@ -83,15 +83,16 @@ export function createRequestHandler(db, { auth = false } = {}) {
       }
       if(url.pathname==='/api/dev/levels')return await serveDemo(req,res);
       const demo=auth&&req.headers['x-miteoko-demo']==='1';
+      // Clear the demo cookie even if this session expired or another tab signed out.
+      if(demo&&url.pathname==='/api/auth/logout'&&req.method==='POST'){
+        await logoutDemo(db,req,res);
+        return send(200,{ok:true});
+      }
       const createDemo=demo&&url.pathname==='/api/auth/demo'&&req.method==='POST';
       const identity = demo ? await demoIdentity(db,req,res,createDemo) : auth ? await resolveIdentity(db, req, res) : {userId:1,guestId:1,authenticated:false};
       if(!identity)return send(401,{error:'Session expired'});
       if(createDemo)return send(200,await authStatus(db,identity));
       if(demo&&url.pathname.startsWith('/api/auth/')){
-        if(url.pathname==='/api/auth/logout'&&req.method==='POST'){
-          await logoutDemo(db,req,res);
-          return send(200,{ok:true});
-        }
         return send(404,{error:'Unknown route'});
       }
       if (url.pathname === '/api/auth/session' && req.method === 'GET') return send(200,await authStatus(db,identity));

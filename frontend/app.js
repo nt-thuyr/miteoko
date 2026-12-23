@@ -361,6 +361,53 @@ $('courseForm').onsubmit=async event=>{
 };
 
 const importDialog=$('importDialog');
+// Keep native scrolling for touch, keyboard and wheel. Only draw and drag the thumb.
+function importScrollbar(view,content){
+  const track=document.createElement('span'),thumb=document.createElement('span');
+  track.className='import-track';
+  thumb.className='import-thumb';
+  track.setAttribute('aria-hidden','true');
+  track.append(thumb);
+  view.after(track);
+  let scale=0,grab=0;
+  function sync(){
+    const range=view.scrollHeight-view.clientHeight;
+    track.hidden=range<=0;
+    if(track.hidden)return;
+    const height=track.clientHeight;
+    const size=Math.min(height,Math.max(28,height*view.clientHeight/view.scrollHeight));
+    scale=(height-size)/range;
+    thumb.style.height=size+'px';
+    thumb.style.transform='translateY('+Math.min(range,Math.max(0,view.scrollTop))*scale+'px)';
+  }
+  function drag(event){
+    if(!scale||!track.hasPointerCapture(event.pointerId))return;
+    view.scrollTop=(event.clientY-track.getBoundingClientRect().top-grab)/scale;
+  }
+  track.onpointerdown=event=>{
+    if(event.button!==0||!event.isPrimary)return;
+    event.preventDefault();
+    const rect=thumb.getBoundingClientRect();
+    grab=event.clientY>=rect.top&&event.clientY<=rect.bottom?event.clientY-rect.top:rect.height/2;
+    track.setPointerCapture(event.pointerId);
+    drag(event);
+  };
+  track.onpointermove=drag;
+  track.onclick=event=>event.preventDefault();
+  track.addEventListener('wheel',event=>{
+    if(event.ctrlKey||!event.deltaY)return;
+    event.preventDefault();
+    const unit=event.deltaMode===1?16:event.deltaMode===2?view.clientHeight:1;
+    view.scrollTop+=event.deltaY*unit;
+  },{passive:false});
+  view.addEventListener('scroll',sync);
+  const observer=new ResizeObserver(sync);
+  observer.observe(view);
+  if(content)observer.observe(content);
+  return sync;
+}
+importScrollbar($('importScroll'),$('importContent'));
+const syncPasteScroll=importScrollbar($('importText'));
 let parsedImport=null,importCandidates=[],importSaving=false,importChoices=new Map(),importChoiceTouched=false;
 $('importCourses').onclick=()=>{if(!courseBusy)importDialog.showModal();};
 $('closeImport').onclick=()=>{if(!importSaving)importDialog.close();};
@@ -435,6 +482,7 @@ function weekRanges(weeks){
   return ranges.map(([first,last])=>first===last?String(first):first+'–'+last).join(', ');
 }
 function previewImport(html=''){
+  syncPasteScroll();
   const text=$('importText').value;
   importChoices.clear();importChoiceTouched=false;
   parsedImport=text.trim()?parseTimetable(text,html):null;
@@ -1038,7 +1086,11 @@ $('natureSound').onclick=()=>{
   localStorage.setItem(soundKey,enabled?'on':'off');
   setSound(enabled);
 };
-window.addEventListener('pageshow',event=>{if(event.persisted&&location.hash==='#forest')restoreSound();});
+window.addEventListener('pageshow',event=>{
+  if(!event.persisted)return;
+  if(sampleMode)return location.reload();
+  if(location.hash==='#forest')restoreSound();
+});
 window.addEventListener('pagehide',()=>setSound(false));
 $('openForest').onclick=()=>{
   location.hash='forest';

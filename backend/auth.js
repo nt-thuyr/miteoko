@@ -122,7 +122,11 @@ export async function logoutDemo(db,req,res){
   const raw=cookies(req).miteoko_demo;
   if(raw)await db.transaction(async tx=>{
     const key=hash('demo:'+raw);
-    await tx.prepare('DELETE FROM push_devices WHERE user_id IN (SELECT user_id FROM auth_sessions WHERE token_hash=?)').run(key);
+    const demo=await tx.prepare("SELECT user_id FROM auth_sessions WHERE token_hash=? AND kind='guest'").get(key);
+    if(!demo)return;
+    await tx.prepare('DELETE FROM push_devices WHERE user_id=?').run(demo.user_id);
+    // Retired demo accounts must not keep generating notifications.
+    await tx.prepare('DELETE FROM reminders WHERE user_id=?').run(demo.user_id);
     await tx.prepare('DELETE FROM auth_sessions WHERE token_hash=?').run(key);
   });
   res.setHeader('Set-Cookie',cookieValue('miteoko_demo','',0,originFor(req).startsWith('https:')));

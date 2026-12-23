@@ -167,8 +167,20 @@ test('Demo sessions persist edits, earn EXP and stay separate from the guest',as
   const guestDevice={...subscription,endpoint:'https://web.push.apple.com/guest'};
   const synced=await guest('/api/push/devices',cookie,'POST',{subscription:guestDevice});
   assert.equal(synced.body.ok,true);
+  assert.equal((await demo('/api/reminders/'+reminder.id,cookie,'DELETE')).status,200);
+  const logout=await demo('/api/auth/logout',cookie,'POST');
+  assert.equal(logout.status,200);
+  assert.match(logout.headers['set-cookie'],/miteoko_demo=;.*Max-Age=0/);
   assert.equal((await demo('/api/auth/logout',cookie,'POST')).status,200);
-  const next=await demo('/api/auth/demo','','POST');
+  // Even a browser that retained the revoked cookie gets a new account.
+  const next=await demo('/api/auth/demo',cookie,'POST');
+  assert.notEqual(next.cookie,cookie);
+  assert.equal((await demo('/api/levels',next.cookie)).body.total_exp,before.total_exp);
+  const freshTasks=(await demo('/api/tasks',next.cookie)).body.filter(task=>!task.completed_at);
+  assert.equal(freshTasks.length,pending.length);
+  const freshReminders=(await demo('/api/reminders',next.cookie)).body;
+  assert.equal(freshReminders.length,6);
+  assert.ok(freshReminders.every(row=>row.id!==reminder.id));
   assert.equal((await demo('/api/push/devices',next.cookie,'POST',restore)).body.active,false);
   assert.equal((await demo('/api/tasks',cookie)).status,401);
 });
