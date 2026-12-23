@@ -114,10 +114,8 @@ test('Demo sessions persist edits, earn EXP and stay separate from the guest',as
   assert.equal(first.status,200);
   const {cookie}=first;
   assert.equal(first.body.name,'Minh Anh');
-  const demoCourses=(await demo('/api/courses',cookie)).body;
-  assert.equal(demoCourses.length,5);
-  assert.ok(demoCourses.every(course=>!course.week_starts&&!course.end_date));
-  assert.equal((await demo('/api/reminders',cookie)).body.length,6);
+  assert.deepEqual((await demo('/api/courses',cookie)).body,[]);
+  assert.deepEqual((await demo('/api/reminders',cookie)).body.map(r=>r.kind),['daily']);
   const before=(await demo('/api/levels',cookie)).body;
   assert.equal(before.total_exp,780);
   assert.equal(before.level,8);
@@ -127,7 +125,7 @@ test('Demo sessions persist edits, earn EXP and stay separate from the guest',as
   assert.deepEqual(branches,[2,3,1,4,2,1,3,3]);
   assert.deepEqual(before.new_badges,[]);
   const badge=code=>before.badges.find(b=>b.code===code);
-  assert.equal(badge('opening').level,1);
+  assert.equal(badge('opening').level,0);
   assert.equal(badge('heartbeat').progress,6);
   assert.equal(badge('deadline').progress,47);
   assert.equal(badge('aura').progress,780);
@@ -168,7 +166,7 @@ test('Demo sessions persist edits, earn EXP and stay separate from the guest',as
   const synced=await guest('/api/push/devices',cookie,'POST',{subscription:guestDevice});
   assert.equal(synced.body.ok,true);
   assert.equal((await demo('/api/reminders/'+reminder.id,cookie,'DELETE')).status,200);
-  const demoId=(await client.execute('SELECT user_id FROM courses WHERE id='+demoCourses[0].id)).rows[0].user_id;
+  const demoId=(await client.execute('SELECT user_id FROM tasks WHERE id='+pending[0].id)).rows[0].user_id;
   const logout=await demo('/api/auth/logout',cookie,'POST');
   assert.equal(logout.status,200);
   assert.equal((await client.execute({sql:'SELECT id FROM users WHERE id=?',args:[demoId]})).rows.length,0);
@@ -183,7 +181,7 @@ test('Demo sessions persist edits, earn EXP and stay separate from the guest',as
   const freshTasks=(await demo('/api/tasks',next.cookie)).body.filter(task=>!task.completed_at);
   assert.equal(freshTasks.length,pending.length);
   const freshReminders=(await demo('/api/reminders',next.cookie)).body;
-  assert.equal(freshReminders.length,6);
+  assert.equal(freshReminders.length,1);
   assert.ok(freshReminders.every(row=>row.id!==reminder.id));
   assert.equal((await demo('/api/push/devices',next.cookie,'POST',restore)).body.active,false);
   assert.equal((await demo('/api/tasks',cookie)).status,401);

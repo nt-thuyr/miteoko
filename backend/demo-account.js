@@ -4,11 +4,11 @@ import {insertRows} from './store.js';
 import {dateAfter,mondayOf} from '../frontend/course-calendar.js';
 
 const subjects=[
-  ['Mạng máy tính','Phân tích gói tin','Nộp báo cáo Wireshark'],
-  ['Cấu trúc dữ liệu','Bài tập thuật toán','Ôn tập cây nhị phân'],
-  ['ITSS in Japanese 2','Luyện hội thoại','Chuẩn bị hội thoại nhóm'],
-  ['Thực hành Lập trình mạng','Thực hành socket','Viết TCP client'],
-  ['Thiết kế ứng dụng di động','Phác thảo giao diện','Hoàn thiện prototype']
+  ['Phân tích gói tin','Nộp báo cáo Wireshark'],
+  ['Bài tập thuật toán','Ôn tập cây nhị phân'],
+  ['Luyện hội thoại','Chuẩn bị hội thoại nhóm'],
+  ['Thực hành socket','Viết TCP client'],
+  ['Phác thảo giao diện','Hoàn thiện prototype']
 ];
 
 export async function seedDemo(tx,now=new Date()){
@@ -33,34 +33,25 @@ export async function seedDemo(tx,now=new Date()){
   const firstWeek=dateAfter(mondayOf(local),-workload.length*7);
   const weeks=Array.from({length:workload.length+7},(_,i)=>dateAfter(firstWeek,7*i));
   const start=Date.parse(firstWeek+'T00:00:00+07:00')/60000;
-  const courses=[];
-  for(const [i,[name]] of subjects.entries()){
-    const result=await tx.prepare('INSERT INTO courses(user_id,name,weekday,starts,ends,week_starts) VALUES(?,?,?,?,?,?)')
-      .run(user,name,i+1,i%2?'13:30':'08:00',i%2?'15:00':'09:30',JSON.stringify(weeks));
-    courses.push(Number(result.lastInsertRowid));
-  }
   const daily=await tx.prepare("INSERT INTO reminders(user_id,kind,time,days,effective_minute) VALUES(?,'daily','20:00',0,?)").run(user,start);
-  await insertRows(tx,'INSERT INTO reminders(user_id,kind,time,days,course_id,effective_minute,minutes_before,group_id)',
-    courses.map((id,i)=>[user,'course',i%2?'13:00':'07:30',0,id,start,30,'classes']));
-
   // Two terms with lighter weeks, occasional late work and a final project rush.
   // 47 early tasks, 6 late tasks and 28 checks give 780 EXP and 47/50 deadlines.
   const late=new Set([5,13,24,32,42,51]);
   const tasks=[],completed=[];
   for(const [week,count] of workload.entries()){
     for(let i=0;i<count;i++){
-      const index=tasks.length,course=(week+i)%courses.length;
+      const index=tasks.length,course=(week+i)%subjects.length;
       const day=dateAfter(weeks[week],Math.floor(i*6/count));
       const deadline=dateAfter(day,late.has(index)?-1:1)+'T15:00:00Z';
-      tasks.push([user,subjects[course][1]+' · Tuần '+(week+1),deadline,courses[course]]);
+      tasks.push([user,subjects[course][0]+' · Tuần '+(week+1),deadline]);
       completed.push(day+'T'+(i%2?'09':'12')+':30:00Z');
     }
   }
-  subjects.forEach(([, ,title],i)=>{
+  subjects.forEach(([,title],i)=>{
     const offset=i+(local.getUTCHours()>=22?1:0);
-    tasks.push([user,title,dateAfter(today,offset)+'T15:00:00Z',courses[i]]);
+    tasks.push([user,title,dateAfter(today,offset)+'T15:00:00Z']);
   });
-  await insertRows(tx,'INSERT INTO tasks(user_id,title,deadline,course_id)',tasks);
+  await insertRows(tx,'INSERT INTO tasks(user_id,title,deadline)',tasks);
   const rows=await tx.prepare('SELECT id FROM tasks WHERE user_id=? ORDER BY id').all(user);
   const dates=Object.fromEntries(completed.map((date,i)=>[rows[i].id,date]));
   await tx.prepare(`UPDATE tasks SET completed_at=d.value FROM json_each(?) d
@@ -88,8 +79,6 @@ export async function seedDemo(tx,now=new Date()){
     SELECT ?,monday,points,1+CAST(points/100 AS INTEGER) FROM totals`)
     .run(JSON.stringify(weeks.slice(0,workload.length+1)),user,user);
   await evaluateBadges(tx,now);
-  // The demo student imported their timetable, then switched to weekly classes.
-  await tx.prepare('UPDATE courses SET week_starts=NULL WHERE user_id=?').run(user);
 }
 
 // Call in the same transaction as demo session revocation.
