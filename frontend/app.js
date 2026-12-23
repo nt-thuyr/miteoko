@@ -1297,11 +1297,6 @@ function setDeadline(id,value){
 function deadlineValue(id){
   return $(id).value ? $(id).value+'T'+($(id+'Time').value||'23:59') : '';
 }
-document.querySelectorAll('.clock-input').forEach(input=>{
-  input.addEventListener('input',()=>{
-    if(/^\d{4}$/.test(input.value))input.value=input.value.slice(0,2)+':'+input.value.slice(2);
-  });
-});
 $('taskDeadline').addEventListener('input',()=>{$('taskDeadlineTime').disabled=!$('taskDeadline').value;});
 function updateDeadlineSummary(){
   const value=deadlineValue('taskDeadline');

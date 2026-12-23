@@ -112,7 +112,7 @@
 </div>
 <dialog id="taskEditor" aria-labelledby="taskHeading"><form id="taskForm"><div class="section-head"><h2 id="taskHeading" data-t="editTask"></h2><button id="cancelTask" class="icon" type="button" data-icon="close" data-label="cancel"></button></div>
 <label><span data-t="taskTitle"></span><input id="taskTitle" required maxlength="200"></label>
-<label><span data-t="deadline"></span><input id="taskDeadline" type="date"></label><label><span data-t="deadlineTime"></span><input id="taskDeadlineTime" type="text" class="clock-input" inputmode="numeric" pattern="([01][0-9]|2[0-3]):[0-5][0-9]" maxlength="5" placeholder="HH:mm"></label>
+<label><span data-t="deadline"></span><input id="taskDeadline" type="date"></label><label><span data-t="deadlineTime"></span><input id="taskDeadlineTime" type="time"></label>
 <output id="deadlineSummary" for="taskDeadline taskDeadlineTime"></output>
 <label><span data-t="optionalCourse"></span><select id="taskCourse"></select></label>
 <label><span data-t="note"></span><textarea id="taskNote" maxlength="4000"></textarea></label>
@@ -148,8 +148,8 @@
 <div class="section-head"><h2 id="courseTitle"></h2><button id="closeCourse" type="button" class="icon" data-icon="close" data-label="close"></button></div>
 <label><span data-t="subject"></span><input id="courseName" type="text" required maxlength="120" autocomplete="off"></label>
 <div class="course-fields"><label><span data-t="weekday"></span><select id="courseDay" required></select></label>
-<label><span data-t="starts"></span><input id="courseStarts" type="text" class="clock-input" inputmode="numeric" pattern="([01][0-9]|2[0-3]):[0-5][0-9]" maxlength="5" placeholder="HH:mm" required></label>
-<label><span data-t="ends"></span><input id="courseEnds" type="text" class="clock-input" inputmode="numeric" pattern="([01][0-9]|2[0-3]):[0-5][0-9]" maxlength="5" placeholder="HH:mm" required></label></div>
+<label><span data-t="starts"></span><input id="courseStarts" type="time" required></label>
+<label><span data-t="ends"></span><input id="courseEnds" type="time" required></label></div>
 <label><span data-t="recurrence"></span><select id="courseRepeat"><option value="weekly" data-t="eachWeek"></option><option value="specific" data-t="specificWeeks"></option></select></label>
 <div id="weekPicker" hidden>
   <div class="schedule-weeks"><button id="earlierWeeks" type="button" class="secondary" data-label="earlierWeeks">‹</button><span id="weekPeriod" aria-live="polite"></span><button id="laterWeeks" type="button" class="secondary" data-label="laterWeeks">›</button></div>
@@ -166,11 +166,12 @@
 <div class="form-actions"><button id="cancelCourseDelete" type="button" class="secondary" data-t="cancel"></button><button id="confirmCourseDelete" type="button" class="save danger" data-t="removeCourse" autofocus></button></div>
 </dialog>
 <dialog id="editor" aria-labelledby="title"><form id="form"><div class="section-head"><h2 id="title"></h2><button type="button" class="icon" id="cancel" data-icon="close" data-label="cancel"></button></div>
-<label><span data-t="reminderLabel"></span><input id="reminderLabel" maxlength="80"></label>
 <label><span data-t="kind"></span><select id="kind"><option value="daily" data-t="daily"></option><option value="weekly" data-t="weekly"></option><option value="course" data-t="byCourse"></option></select></label>
 <fieldset id="week" hidden><legend data-t="days"></legend></fieldset><label id="subject" hidden><span data-t="subject"></span><select id="course"></select><small id="courseTime"></small></label>
 <div id="courseChoices" hidden><label><span data-t="leadMinutes"></span><input id="lead" type="number" min="0" max="1439" step="1" inputmode="numeric"></label><fieldset><legend data-t="chooseCourses"></legend><div id="courseChecks"></div></fieldset></div>
-<label id="timeField"><span data-t="time"></span><input id="time" type="text" class="clock-input" inputmode="numeric" pattern="([01][0-9]|2[0-3]):[0-5][0-9]" maxlength="5" placeholder="HH:mm" required></label><p id="error" role="alert"></p><button class="save" data-t="save"></button></form></dialog>
+<label id="timeField"><span data-t="time"></span><input id="time" type="time" required></label>
+<label><span data-t="reminderLabel"></span><input id="reminderLabel" maxlength="80"></label>
+<p id="error" role="alert"></p><button class="save" data-t="save"></button></form></dialog>
 <dialog id="reminderAlert" role="alertdialog" aria-labelledby="alertTitle" aria-describedby="alertMessage">
 <span class="alarm-mark" data-icon="bell" aria-hidden="true"></span><h2 id="alertTitle" data-t="alertTitle" tabindex="-1" autofocus></h2>
 <p id="alertMessage"></p><p id="alertError" role="status"></p>
