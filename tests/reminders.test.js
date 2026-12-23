@@ -142,3 +142,16 @@ test('Các cụm nhắc độc lập, một môn có thể có nhiều mốc',as
   await save('PUT','/'+a.group_id,[],0);
   assert.deepEqual((await rows()).map(r=>r.group_id).sort(),[b.group_id,'legacy'].sort());
 });
+
+test('Nhãn được sửa, cắt khoảng trắng và dùng khi gửi lời nhắc',async t=>{
+  const db=openStore(':memory:');
+  t.after(()=>db.close());
+  const minute=Date.parse('2026-12-07T06:30:00+07:00')/60000;
+  db.prepare('UPDATE scheduler SET last_minute=?').run(minute-1);
+  const rule={kind:'daily',time:'06:30'};
+  const id=await saveReminder(db,null,{...rule,label:'Học bài'},minute);
+  await assert.rejects(saveReminder(db,id,{...rule,label:'a'.repeat(81)},minute));
+  await saveReminder(db,id,{...rule,label:'  Ôn tiếng Nhật  '},minute);
+  await dispatchDue(db,minute);
+  assert.equal(db.prepare('SELECT message FROM notifications WHERE reminder_key=?').get(id).message,'Ôn tiếng Nhật');
+});

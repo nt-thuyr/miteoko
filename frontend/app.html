@@ -166,6 +166,7 @@
 <div class="form-actions"><button id="cancelCourseDelete" type="button" class="secondary" data-t="cancel"></button><button id="confirmCourseDelete" type="button" class="save danger" data-t="removeCourse" autofocus></button></div>
 </dialog>
 <dialog id="editor" aria-labelledby="title"><form id="form"><div class="section-head"><h2 id="title"></h2><button type="button" class="icon" id="cancel" data-icon="close" data-label="cancel"></button></div>
+<label><span data-t="reminderLabel"></span><input id="reminderLabel" maxlength="80"></label>
 <label><span data-t="kind"></span><select id="kind"><option value="daily" data-t="daily"></option><option value="weekly" data-t="weekly"></option><option value="course" data-t="byCourse"></option></select></label>
 <fieldset id="week" hidden><legend data-t="days"></legend></fieldset><label id="subject" hidden><span data-t="subject"></span><select id="course"></select><small id="courseTime"></small></label>
 <div id="courseChoices" hidden><label><span data-t="leadMinutes"></span><input id="lead" type="number" min="0" max="1439" step="1" inputmode="numeric"></label><fieldset><legend data-t="chooseCourses"></legend><div id="courseChecks"></div></fieldset></div>

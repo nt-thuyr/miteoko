@@ -35,6 +35,7 @@ export async function initializeRemoteDatabase(client) {
   await db.transaction(async tx => {
     // Earlier Vercel deploys created this table before local-only migrations ran.
     const columns = new Set((await tx.prepare('PRAGMA table_info(reminders)').all()).map(column => column.name));
+    if (!columns.has('label')) await tx.prepare("ALTER TABLE reminders ADD COLUMN label TEXT NOT NULL DEFAULT 'Teams/Slack'").run();
     if (!columns.has('minutes_before')) {
       await tx.prepare('ALTER TABLE reminders ADD COLUMN minutes_before INTEGER').run();
     }

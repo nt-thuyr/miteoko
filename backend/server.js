@@ -214,8 +214,8 @@ export function createRequestHandler(db, { auth = false } = {}) {
         const id = match[1] ? Number(match[1]) : null;
         if (id !== null && (!Number.isSafeInteger(id) || id < 1)) throw new InputError('ID không hợp lệ.');
         if (req.method==='GET' && id===null) {
-          const rows=await db.prepare('SELECT id,kind,time,days,course_id,minutes_before,group_id FROM reminders WHERE user_id=? ORDER BY time,id').all(currentUser());
-          return send(200,rows.map(({minutes_before,group_id,...row})=>({...row,...(minutes_before===null?{}:{minutes_before,group_id}),days:[0,1,2,3,4,5,6].filter(d=>row.days & (1<<d))})));
+          const rows=await db.prepare("SELECT id,label,kind,time,days,course_id,minutes_before,group_id FROM reminders WHERE user_id=? ORDER BY time,id").all(currentUser());
+          return send(200,rows.map(({label,minutes_before,group_id,...row})=>({...row,...(label?{label}:{}),...(minutes_before===null?{}:{minutes_before,group_id}),days:[0,1,2,3,4,5,6].filter(d=>row.days & (1<<d))})));
         }
         if (req.method==='DELETE' && id!==null &&
             (await db.prepare('DELETE FROM reminders WHERE user_id=? AND id=?').run(currentUser(),id)).changes)

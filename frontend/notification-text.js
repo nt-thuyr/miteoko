@@ -6,5 +6,7 @@ export function subject(name,lang){return lang==='ja'?(subjects[name]??name):nam
 export function notificationText(message,lang){
   if(lang!=='ja')return message;
   const course=message.match(/^Đến giờ kiểm tra Teams\/Slack cho môn (.*)\.$/);
+  if(!course&&message!=='Đến giờ kiểm tra Teams/Slack.')
+    return message.replace(/^Đến giờ nhắc(?= · |$)/,'リマインダーの時間です');
   return (course?subject(course[1],lang)+'の':'')+'TeamsやSlackを確認する時間です。';
 }

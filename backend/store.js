@@ -38,6 +38,8 @@ export function openStore(path) {
     db.exec('ALTER TABLE notifications ADD COLUMN archived_at TEXT');
   if(!db.prepare('PRAGMA table_info(tasks)').all().some(column=>column.name==='archived_at'))
     db.exec('ALTER TABLE tasks ADD COLUMN archived_at TEXT');
+  if(!db.prepare('PRAGMA table_info(reminders)').all().some(column=>column.name==='label'))
+    db.exec("ALTER TABLE reminders ADD COLUMN label TEXT NOT NULL DEFAULT 'Teams/Slack'");
   if(!db.prepare('PRAGMA table_info(reminders)').all().some(column=>column.name==='minutes_before'))
     db.exec('ALTER TABLE reminders ADD COLUMN minutes_before INTEGER');
   if(!db.prepare('PRAGMA table_info(reminders)').all().some(column=>column.name==='group_id'))
@@ -236,6 +238,12 @@ export async function deleteCourse(db, id, version) {
   });
 }
 
+function reminderLabel(value=''){
+  if(typeof value!=='string'||value.trim().length>80||/[\r\n]/.test(value))
+    throw new InputError('Nhãn lịch nhắc tối đa 80 ký tự trên một dòng.');
+  return value.trim();
+}
+
 export async function saveReminder(db, id, body, minute=currentMinute()) {
   db=database(db);
   const {kind,time,days,course_id} = body ?? {};
@@ -249,7 +257,7 @@ export async function saveReminder(db, id, body, minute=currentMinute()) {
   }
   if (kind === 'course' && !Number.isSafeInteger(course_id))
     throw new InputError('Chọn môn trong thời khóa biểu.');
-  const args = [kind,time,mask,kind==='course' ? course_id : null,minute];
+  const args = [reminderLabel(body.label),kind,time,mask,kind==='course' ? course_id : null,minute];
   return db.transaction(async db => {
     if (kind === 'course' && !(await db.prepare('SELECT id FROM courses WHERE user_id=? AND id=?').get(currentUser(),course_id)))
       throw new InputError('Chọn môn trong thời khóa biểu.');
@@ -262,8 +270,8 @@ export async function saveReminder(db, id, body, minute=currentMinute()) {
       currentUser(),id??-1,time,kind,mask,kind==='course'?course_id:null,allDays?1:0);
     if(duplicate)throw conflict('duplicateReminder','Lịch nhắc này đã tồn tại.');
     if (id === null)
-      return Number((await db.prepare('INSERT INTO reminders(kind,time,days,course_id,effective_minute,user_id) VALUES (?,?,?,?,?,?)').run(...args,currentUser())).lastInsertRowid);
-    return (await db.prepare('UPDATE reminders SET minutes_before=NULL,kind=?,time=?,days=?,course_id=?,effective_minute=? WHERE user_id=? AND id=?').run(...args,currentUser(),id)).changes ? id : null;
+      return Number((await db.prepare('INSERT INTO reminders(label,kind,time,days,course_id,effective_minute,user_id) VALUES (?,?,?,?,?,?,?)').run(...args,currentUser())).lastInsertRowid);
+    return (await db.prepare('UPDATE reminders SET minutes_before=NULL,label=?,kind=?,time=?,days=?,course_id=?,effective_minute=? WHERE user_id=? AND id=?').run(...args,currentUser(),id)).changes ? id : null;
   });
 }
 
@@ -278,6 +286,7 @@ export async function saveTimetableReminders(db,body,minute=currentMinute(),grou
   const {course_ids:ids,minutes_before:lead}=body??{};
   if(!Array.isArray(ids)||ids.some(id=>!Number.isSafeInteger(id))||!Number.isInteger(lead)||lead<0||lead>1439)
     throw new InputError('Chọn môn và số phút từ 0 đến 1439.');
+  const label=reminderLabel(body.label);
   const selected=new Set(ids);
   const creating=group===null;
   if(creating&&!selected.size)throw new InputError('Chọn ít nhất một buổi học.');
@@ -299,10 +308,12 @@ export async function saveTimetableReminders(db,body,minute=currentMinute(),grou
     const pending=[];
     for(const c of courses.filter(c=>selected.has(c.id))){
       const time=beforeClass(c.starts,lead),old=existing.find(r=>r.course_id===c.id);
-      if(!old)pending.push([currentUser(),'course',time,0,c.id,minute,lead,group]);
-      else if(old.minutes_before!==lead)await db.prepare('UPDATE reminders SET time=?,minutes_before=?,effective_minute=? WHERE id=?').run(time,lead,minute,old.id);
+      if(!old)pending.push([currentUser(),'course',time,0,c.id,minute,lead,group,label]);
+      else if(old.minutes_before===lead){
+        if(old.label!==label)await db.prepare('UPDATE reminders SET label=? WHERE id=?').run(label,old.id);
+      }else await db.prepare('UPDATE reminders SET label=?,time=?,minutes_before=?,effective_minute=? WHERE id=?').run(label,time,lead,minute,old.id);
     }
-    await insertRows(db,'INSERT INTO reminders(user_id,kind,time,days,course_id,effective_minute,minutes_before,group_id)',pending);
+    await insertRows(db,'INSERT INTO reminders(user_id,kind,time,days,course_id,effective_minute,minutes_before,group_id,label)',pending);
     return group;
   });
 }
@@ -325,7 +336,9 @@ export async function dispatchDue(db, now=currentMinute()) {
         const previousDay=r.minutes_before!=null && r.time>r.starts;
         if (r.kind==='course' && (r.weekday+(previousDay?6:0))%7!==day) continue;
         if(r.kind==='course'&&!courseMeetsOnDate(r,previousDay?new Date(local.getTime()+dayMs):local))continue;
-        await insert.run(r.user_id,r.id,minute,'Đến giờ kiểm tra Teams/Slack'+(r.name ? ' cho môn '+r.name : '')+'.');
+        await insert.run(r.user_id,r.id,minute,r.label==='Teams/Slack'
+          ? 'Đến giờ kiểm tra Teams/Slack'+(r.name ? ' cho môn '+r.name : '')+'.'
+          : (r.label||'Đến giờ nhắc')+(r.name?' · '+r.name:''));
       }
     }
     await db.prepare('UPDATE scheduler SET last_minute=? WHERE id=1').run(Math.max(last,now));

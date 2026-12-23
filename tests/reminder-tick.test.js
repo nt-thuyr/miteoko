@@ -54,7 +54,7 @@ test('Turso adds missing reminder columns without losing existing reminders', as
   const server = makeServer(await initializeRemoteDatabase(client));
   const response = await request(server, '/api/reminders');
   assert.equal(response.status, 200);
-  assert.deepEqual(await response.json(), [{id: 1, kind: 'daily', time: '09:00', days: [], course_id: null}]);
+  assert.deepEqual(await response.json(), [{id: 1, label: 'Teams/Slack', kind: 'daily', time: '09:00', days: [], course_id: null}]);
 });
 
 test('Turso preserves weekly courses when adding term weeks',async t=>{

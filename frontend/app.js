@@ -139,7 +139,7 @@ function next(){
       $('nextDesc').textContent=[when,t('snoozed'),notificationText(best.item.message,lang)].join(', ');
     }else{
       const course=courseFor(best.row);
-      $('nextDesc').textContent=course?when+', '+subject(course.name,lang):when;
+      $('nextDesc').textContent=[when,best.row.label,course&&subject(course.name,lang)].filter(Boolean).join(', ');
     }
   }else $('nextDesc').textContent=t('nextHint');
   $('nextTime').classList.toggle('unscheduled',!best);
@@ -184,7 +184,7 @@ function list(){
     const title=grouped?(row.minutes_before?t('beforeClass').replace('{n}',row.minutes_before):t('atStart')):formatClock(row.time);
     const heading=element('strong',title);
     if(!grouped)heading.className='reminder-time';
-    info.append(heading,element('small',grouped?t('byCourse'):label(row)));
+    info.append(heading,element('small',[row.label,grouped?t('byCourse'):label(row)].filter(Boolean).join(' · ')));
     if(grouped)for(const r of relative){
       const c=courseFor(r);
       if(c){
@@ -606,7 +606,7 @@ function renderHome(){
   for(const row of todayRows.slice(0,5)){
     const card=element('a');card.className='home-line';card.href='#reminders';
     const time=element('span',formatClock(row.time));time.className='line-time';
-    const info=element('span');info.append(element('strong',row.kind==='course'?subject(courseFor(row)?.name||t('byCourse'),lang):t('checkIn')),element('small',label(row)));
+    const info=element('span');info.append(element('strong',row.label||(row.kind==='course'?subject(courseFor(row)?.name||t('byCourse'),lang):t('checkIn'))),element('small',label(row)));
     card.append(time,info);reminderRoot.append(card);
   }
   const overdue=tasks.filter(task=>taskTiming(task)==='late').sort((a,b)=>a.deadline.localeCompare(b.deadline));
@@ -793,6 +793,7 @@ function open(row){
   if(reminderBusy)return;
   editing=row?.minutes_before!=null?'timetable':row?.id??null;$('title').textContent=t(row?'edit':'add');
   $('kind').parentElement.hidden=editing==='timetable';
+  $('reminderLabel').value=row?.label??'';
   editingGroup=row?.group_id??null;
   const relative=relativeRows(editingGroup);
   $('lead').value=relative[0]?.minutes_before??30;
@@ -1393,8 +1394,9 @@ $('form').onsubmit=async e=>{
   const controls=[...$('form').elements];reminderBusy=true;
   controls.forEach(control=>control.disabled=true);
   try{
-    if(batch)await api(editingGroup?'timetable-reminders/'+editingGroup:'timetable-reminders',editingGroup?'PUT':'POST',{course_ids:selected,minutes_before:Number($('lead').value)});
-    else await api(editing?'reminders/'+editing:'reminders',editing?'PUT':'POST',{kind:$('kind').value,time:$('time').value,course_id:Number($('course').value),days});
+    const label=$('reminderLabel').value.trim();
+    if(batch)await api(editingGroup?'timetable-reminders/'+editingGroup:'timetable-reminders',editingGroup?'PUT':'POST',{label,course_ids:selected,minutes_before:Number($('lead').value)});
+    else await api(editing?'reminders/'+editing:'reminders',editing?'PUT':'POST',{label,kind:$('kind').value,time:$('time').value,course_id:Number($('course').value),days});
     $('editor').close();
     try{await refresh();}
     catch(error){
