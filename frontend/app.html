@@ -17,7 +17,6 @@
       <button id="languageToggle" class="menu-action language-toggle" type="button" aria-label="Đổi ngôn ngữ sang tiếng Nhật"><span class="language-code" aria-hidden="true">JP</span><span data-t="targetLanguage">Tiếng Nhật</span></button>
       <button id="hourFormat" class="menu-action" type="button"><span class="menu-action-icon" data-icon="clock" aria-hidden="true"></span><span data-t="hourFormat">Định dạng giờ</span><span id="hourFormatValue" class="menu-value">24h</span></button>
       <button id="theme" class="menu-action" type="button"><span class="menu-action-icon" aria-hidden="true"></span><span class="theme-label">Chế độ tối</span></button>
-      <button id="help" class="menu-action" type="button"><span class="menu-action-icon" data-icon="help" aria-hidden="true"></span><span data-t="guide">Hướng dẫn</span></button>
       <button id="install" class="menu-action" type="button"><span class="menu-action-icon" data-icon="download" aria-hidden="true"></span><span data-t="install">Cài MiteOko</span></button>
       <button id="notify" class="menu-action" type="button" disabled><span class="menu-action-icon" data-icon="bell" aria-hidden="true"></span><span id="notifyLabel" data-t="enable">Bật thông báo đẩy</span></button>
       <a id="googleLogin" class="menu-action" href="/api/auth/google" hidden><span class="menu-action-icon" data-icon="logIn" aria-hidden="true"></span><span data-t="googleLogin">Đăng nhập</span></a>
@@ -25,7 +24,9 @@
       <a id="guestLanding" class="menu-action" href="/" hidden><span class="menu-action-icon" data-icon="back" aria-hidden="true"></span><span data-t="backToLanding">Về trang giới thiệu</span></a>
     </div></details></div>
   </div>
-</div></div></header>
+</div>
+  <button id="help" class="icon" type="button" data-icon="help" data-label="guide" aria-haspopup="dialog"></button>
+</div></header>
 <main class="wrap app-main">
 <section id="home" class="view">
   <div class="intro"><div><span class="eyebrow" id="homeDate"></span><h1 data-t="homeNav">Trang chủ</h1></div></div>

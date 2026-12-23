@@ -91,3 +91,19 @@ export async function seedDemo(tx,now=new Date()){
   // The demo student imported their timetable, then switched to weekly classes.
   await tx.prepare('UPDATE courses SET week_starts=NULL WHERE user_id=?').run(user);
 }
+
+// Call in the same transaction as demo session revocation.
+export async function deleteDemoAccount(tx,id){
+  const retired=await tx.prepare(`SELECT id FROM users WHERE id=? AND name='Minh Anh'
+    AND NOT EXISTS (SELECT 1 FROM google_accounts WHERE user_id=users.id)
+    AND NOT EXISTS (SELECT 1 FROM oauth_states WHERE user_id=users.id)
+    AND NOT EXISTS (SELECT 1 FROM auth_sessions WHERE user_id=users.id)`).get(id);
+  if(!retired)return false;
+  // Remove dependent rows first, including history updated by EXP triggers.
+  for(const table of ['push_devices','badge_task_completions','user_badges','exp_events',
+    'weekly_levels','notifications','tasks','reminders','courses']){
+    await tx.prepare(`DELETE FROM ${table} WHERE user_id=?`).run(id);
+  }
+  await tx.prepare('DELETE FROM users WHERE id=?').run(id);
+  return true;
+}

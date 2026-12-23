@@ -283,3 +283,39 @@ export function bindInstall(trigger,onAvailable=()=>{}){
   return {show,get installed(){return installed;},get available(){return Boolean(prompt);},
     suggest(){if(!localStorage.getItem(key)&&(appleMobile||prompt))show();}};
 }
+
+export function guide(title,keys){
+  document.getElementById('guideTitle').textContent=t(title);document.getElementById('steps').replaceChildren(...keys.map((key,i)=>{
+    const row=element('div');row.className='step';row.append(element('b',String(i+1)),element('p',t(key)));return row;
+  }));
+  document.getElementById('guide').showModal();
+}
+
+export function bindGuide(installation,pushReady=()=>false){
+  const dialog=document.getElementById('guide');
+  document.getElementById('closeGuide').onclick=()=>dialog.close();
+  document.getElementById('help').onclick=()=>guide('guide',[
+    'purpose',...(installation.installed?[]:installSteps),...(pushReady()?['pushHelp']:[]),
+    'usage','editHelp','checkHelp'
+  ]);
+}
+
+// Require both the press and click on the backdrop, so dragging out never dismisses a form.
+function backdrop(event){
+  const dialog=event.target;
+  if(!(dialog instanceof HTMLDialogElement)||!dialog.open)return null;
+  const box=dialog.getBoundingClientRect();
+  return event.clientX<box.left||event.clientX>=box.right||event.clientY<box.top||event.clientY>=box.bottom?dialog:null;
+}
+let pressedDialog=null;
+document.addEventListener('pointerdown',event=>{
+  pressedDialog=event.button===0?backdrop(event):null;
+},true);
+document.addEventListener('pointercancel',()=>{pressedDialog=null;},true);
+document.addEventListener('click',event=>{
+  const dialog=pressedDialog;
+  pressedDialog=null;
+  if(!dialog||backdrop(event)!==dialog)return;
+  if(dialog.requestClose)dialog.requestClose();
+  else if(dialog.dispatchEvent(new Event('cancel',{cancelable:true})))dialog.close();
+},true);

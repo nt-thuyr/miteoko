@@ -168,8 +168,12 @@ test('Demo sessions persist edits, earn EXP and stay separate from the guest',as
   const synced=await guest('/api/push/devices',cookie,'POST',{subscription:guestDevice});
   assert.equal(synced.body.ok,true);
   assert.equal((await demo('/api/reminders/'+reminder.id,cookie,'DELETE')).status,200);
+  const demoId=(await client.execute('SELECT user_id FROM courses WHERE id='+demoCourses[0].id)).rows[0].user_id;
   const logout=await demo('/api/auth/logout',cookie,'POST');
   assert.equal(logout.status,200);
+  assert.equal((await client.execute({sql:'SELECT id FROM users WHERE id=?',args:[demoId]})).rows.length,0);
+  assert.deepEqual((await client.execute('PRAGMA foreign_key_check')).rows,[]);
+  assert.equal((await client.execute({sql:'SELECT endpoint FROM push_devices WHERE endpoint=?',args:[guestDevice.endpoint]})).rows.length,1);
   assert.match(logout.headers['set-cookie'],/miteoko_demo=;.*Max-Age=0/);
   assert.equal((await demo('/api/auth/logout',cookie,'POST')).status,200);
   // Even a browser that retained the revoked cookie gets a new account.

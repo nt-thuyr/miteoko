@@ -1,4 +1,4 @@
-import {appleMobile,bindInstall,t,lang,toggleLanguage,paintLanguageToggle} from './ui.js';
+import {appleMobile,bindInstall,bindGuide,icon,t,lang,toggleLanguage,paintLanguageToggle} from './ui.js';
 import {bindTheme} from './theme.js';
 const $=id=>document.getElementById(id);
 const copy={
@@ -11,8 +11,11 @@ const installation=bindInstall($('landingInstallButton'),()=>{
   if(signedOut)installation.suggest();
 });
 if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js',{type:'module'}).catch(()=>{});
+bindGuide(installation);
 const updateTheme=bindTheme($('landingTheme'));
 function paint(){
+  icon($('help'),'help',t('guide'));
+  icon($('closeGuide'),'close',t('close'));
   const c=copy[lang];document.documentElement.lang=lang;updateTheme();
   paintLanguageToggle($('landingLanguage'));
   $('landingTitle').textContent=c.title;$('landingSubtitle').textContent=c.subtitle;

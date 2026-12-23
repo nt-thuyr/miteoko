@@ -278,7 +278,8 @@ html[lang="ja"] #badgeRewardTitle,html[lang="ja"] #badgeRewardName{font-family:i
   .app-header{position:sticky;top:0;border-bottom:1px solid var(--rule)}
   .app-header .top{display:grid;grid-template-columns:1fr min(52%,480px) 1fr}
   .app-header .brand,.app-header .tools{justify-self:start}
-  .app-header .tools{justify-self:end}
+  .app-header .tools{justify-self:end;grid-area:1/3}
+  .app-header #help{grid-area:1/3;justify-self:end;margin-right:50px}
   .app-header .nav-bar{display:contents}
   .app-header .views{margin:0;background:transparent}
   .app-header .views a{min-height:42px}

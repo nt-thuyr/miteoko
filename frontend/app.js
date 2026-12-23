@@ -1,4 +1,4 @@
-import {appleMobile,standalone,bindInstall,installSteps,lang,setLanguage,toggleLanguage,paintLanguageToggle,t,day,icon,element} from './ui.js';
+import {appleMobile,standalone,bindInstall,bindGuide,guide,lang,setLanguage,toggleLanguage,paintLanguageToggle,t,day,icon,element} from './ui.js';
 import {subject,notificationText} from './notification-text.js';
 import {bindTheme} from './theme.js';
 import {playFireworks} from './celebration.js';
@@ -1453,23 +1453,13 @@ $('form').onsubmit=async e=>{
     }
   }catch(error){($('editor').open?$('error'):$('status')).textContent=t(error.code==='duplicateReminder'?'duplicateReminder':'failed');}finally{reminderBusy=false;controls.forEach(control=>control.disabled=false);}
 };
-function guide(title,keys){
-  $('guideTitle').textContent=t(title);$('steps').replaceChildren(...keys.map((key,i)=>{
-    const row=element('div');row.className='step';row.append(element('b',String(i+1)),element('p',t(key)));return row;
-  }));
-  $('guide').showModal();
-}
 function closeAccountMenu(){
   $('accountMenu').open=false;
   $('accountAvatar').focus();
 }
-$('help').onclick=()=>{
-  closeAccountMenu();
-  guide('guide',['purpose',...installation.installed?[]:installSteps,...pushReady?['pushHelp']:[],'usage','editHelp','checkHelp']);
-};
+bindGuide(installation,()=>pushReady);
 for(const button of document.querySelectorAll('.exp-help'))
   button.onclick=()=>guide('expRules',['ruleOnTime','ruleLate','ruleCheck','ruleUndo','ruleLevel']);
-$('closeGuide').onclick=()=>$('guide').close();
 const lastHintKey='miteoko-last-hint';
 function markHint(){
   localStorage.setItem(lastHintKey,String(Date.now()));
